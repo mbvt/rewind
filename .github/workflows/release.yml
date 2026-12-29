@@ -1,0 +1,60 @@
+# Sur un tag v* (ex. v0.13.0) : tests, puis zip du dépôt publié sur la page Releases.
+# Le zip est fait par `git archive` : lanceurs avec leurs droits d'exécution, Rewind.bat en CRLF (.gitattributes),
+# et jamais de données personnelles (elles ne sont pas dans git).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.9", "3.x"]       # la plus ancienne version prise en charge, et la plus récente
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Tests
+        run: python -m unittest discover -s tests
+      - name: Démo et contrôle de confidentialité
+        run: |
+          python demo/generer.py
+          python -m rewind import --config demo/config.json
+          python -m rewind top10 demo/exports/top10/all-weeks-countries.tsv --pays FR,ES --config demo/config.json
+          python -m rewind check --config demo/config.json
+
+  zip:
+    needs: tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write                # créer la release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Le tag correspond à la version du code
+        run: |
+          v=$(python -c "import rewind; print(rewind.__version__)")
+          if [ "v$v" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Le tag $GITHUB_REF_NAME ne correspond pas à rewind/__init__.py ($v)."
+            exit 1
+          fi
+      - name: Zip
+        run: git archive --format=zip --prefix=Rewind/ -o "Rewind-$GITHUB_REF_NAME.zip" "$GITHUB_REF_NAME"
+      - name: Vérifier le zip
+        run: python .github/verifier_zip.py "Rewind-$GITHUB_REF_NAME.zip"
+      - name: Publier sur la page Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "Rewind-$GITHUB_REF_NAME.zip" \
+            --title "Rewind $GITHUB_REF_NAME" --generate-notes \
+            --notes "Télécharge **Rewind-$GITHUB_REF_NAME.zip** ci-dessous, extrais-le, puis double-clique sur Rewind.command (Mac), Rewind.bat (Windows) ou rewind.sh (Linux). Le pas-à-pas est dans la section « Démarrer » du README."

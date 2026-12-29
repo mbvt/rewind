@@ -15,12 +15,31 @@ Chaque service fait son « Wrapped » ou son « Rewind » dans son coin, et aucu
 - **Croisement des mises à jour** : redonner « tout l'historique » ne crée pas de doublon. Le plus récent export fait foi sur sa période, et les opérations bancaires sont rapprochées ligne à ligne (comptes renommés, libellés modifiés).
 
 ## Démarrer
+### Sans terminal
+1. **Téléchargez Rewind** : sur la page [Releases](https://github.com/mbvt/rewind/releases/latest), prenez le fichier `Rewind-v….zip` (pas « Source code »). Extrayez-le là où vous voulez garder Rewind : vos données y seront rangées, donc évitez un dossier synchronisé (OneDrive, iCloud, Dropbox) si vous tenez à ce que tout reste sur la machine.
+2. **Double-cliquez sur le lanceur** de votre système, dans le dossier extrait :
+
+   | Système | Lanceur | La première fois |
+   |---|---|---|
+   | Windows | `Rewind.bat` | Si Windows affiche « Windows a protégé votre ordinateur » : « Informations complémentaires », puis « Exécuter quand même ». S'il manque le paquet des fuseaux horaires (`tzdata`), le lanceur le dit et propose de l'installer. |
+   | macOS | `Rewind.command` | macOS bloque les fichiers téléchargés sur Internet. Jusqu'à macOS 14 : clic droit sur `Rewind.command`, « Ouvrir », puis « Ouvrir ». Depuis macOS 15 : double-clic, fermez le message, puis Réglages Système › Confidentialité et sécurité › « Ouvrir quand même ». |
+   | Linux | `rewind.sh` | Si le gestionnaire de fichiers l'ouvre dans un éditeur : clic droit › « Exécuter comme un programme », ou `sh rewind.sh` dans un terminal. `sh rewind.sh --raccourci` ajoute Rewind au menu des applications. |
+
+3. **Une fenêtre s'ouvre, puis la page dans votre navigateur.** Laissez la fenêtre ouverte : la fermer arrête Rewind. Pour relancer Rewind plus tard, double-cliquez de nouveau sur le lanceur.
+
+Il faut Python 3.9 ou plus récent. S'il manque, le lanceur explique comment l'installer depuis [python.org](https://www.python.org/downloads/), puis attend que vous ayez lu avant de fermer la fenêtre. Rien d'autre n'est à installer.
+
+Sans données, la page explique quel export demander à chaque service, et propose **Essayer avec des données fictives** : la démo s'ouvre à part, avec sa propre base, et ne se mélange jamais à vos données.
+
+**Mettre à jour** : extrayez le nouveau zip, puis recopiez-y depuis l'ancien dossier `data/`, `exports/` et, s'ils existent, `config.json`, `abonnements.json`, `personnes.json` et `top10_alias.json`. Avec git, `git pull` suffit.
+
+### Avec un terminal
 ```bash
 python3 -m rewind serve      # ouvre http://127.0.0.1:8765 dans le navigateur
 ```
 La page s'ouvre seule sur un ordinateur de bureau (`--sans-navigateur` pour l'éviter). Si le port 8765 est pris, Rewind prend le suivant ; s'il est déjà lancé, la commande rouvre simplement la page. Sans données, l'onglet **＋ Ajouter** explique quel export demander à chaque service, et accepte le fichier reçu tel quel (zip compris).
 
-En ligne de commande :
+Les autres commandes :
 ```bash
 python3 -m rewind ajouter [fichiers…]  # reconnaît, range, importe et affiche le croisement
 python3 -m rewind import               # réimporte ce qui est nouveau dans les dossiers suivis
@@ -45,6 +64,7 @@ Le fichier [`AGENTS.md`](AGENTS.md) guide un assistant pas à pas : il regarde v
 Sous Windows, un seul paquet est à installer avant la première commande (`tzdata`, pour les fuseaux horaires) : `AGENTS.md` le détaille.
 
 ## Essayer sans vos données
+Le plus simple : le bouton **Essayer avec des données fictives** de l'écran d'accueil, tant qu'aucun export n'est ajouté. En ligne de commande :
 ```bash
 python3 demo/generer.py                             # exports fictifs (formats réels, contenus inventés) dans demo/exports/
 python3 -m rewind import --config demo/config.json
@@ -103,7 +123,7 @@ Les captures de ce README se refont à partir de la démo avec `uv run --no-proj
 - [`docs/FORMATS_1.3.0.md`](docs/FORMATS_1.3.0.md) : les formats par fournisseur, la couverture, le croisement des exports, les **abonnements** (grille, génération des périodes, rapprochement, coût par contenu, confidentialité) et l'ajout d'un nouveau fournisseur.
 - [`AGENTS.md`](AGENTS.md) : le guide d'installation et d'utilisation destiné à un assistant (LLM).
 - [`docs/HEBERGEMENT_1.1.0.md`](docs/HEBERGEMENT_1.1.0.md) : l'état des lieux de l'auto-hébergement (ordinateur, serveur à soi), ce qui manque et dans quel ordre.
-- [`docs/FEUILLE-DE-ROUTE_1.1.0.md`](docs/FEUILLE-DE-ROUTE_1.1.0.md) : les prochains chantiers (Revolut, PayPal, import bancaire générique, notes et humeurs…) et les critères pour ajouter un fournisseur.
+- [`docs/FEUILLE-DE-ROUTE_1.2.0.md`](docs/FEUILLE-DE-ROUTE_1.2.0.md) : les prochains chantiers (Revolut, PayPal, import bancaire générique, notes et humeurs…) et les critères pour ajouter un fournisseur.
 
 ## Licence
 Le code et la documentation sont sous licence [MIT](LICENSE) : chacun peut les utiliser, les modifier et les redistribuer, en gardant la mention de copyright. Les logos des services n'en font pas partie (voir ci-dessous).

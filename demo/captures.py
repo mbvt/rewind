@@ -190,6 +190,9 @@ def main(only):
         with sync_playwright() as p:
             b = p.chromium.launch(env={**os.environ, "LANG": "fr_FR.UTF-8", "LANGUAGE": "fr"})   # dates au format français
             ctx = b.new_context(viewport={"width": W, "height": 760}, locale="fr-FR", timezone_id="Europe/Paris")
+            # le bandeau « Démo » est masqué : le README dit déjà que toutes les captures sont fictives
+            ctx.add_init_script("document.addEventListener('DOMContentLoaded', () => document.head.append("
+                                "Object.assign(document.createElement('style'), {textContent: '.demo-b{display:none}'})))")
             pg = ctx.new_page()
             errors = []
             pg.on("pageerror", lambda e: errors.append(str(e)))

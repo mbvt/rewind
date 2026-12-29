@@ -350,3 +350,10 @@ label.abo-cd{cursor:pointer}.abo-cd input[type=checkbox]{width:20px;height:20px;
 .btn-a{display:inline-block;background:var(--accent);color:#fff;border-radius:10px;padding:9px 16px;font-weight:500;text-decoration:none}.btn-a:hover{filter:brightness(1.08)}
 body.vide #btn-random,body.vide #find,body.vide .goto,body.vide #vue-w,body.vide #btn-hyp,body.vide #btn-qui{display:none}
 .t10-dl{max-width:720px;margin-top:14px}.t10-dl .pager{gap:12px;align-items:center}.t10-dl input{min-height:34px;padding:4px 10px;font-size:14px;text-transform:uppercase}
+
+/* démo : bouton d'essai sur l'accueil vide, bandeau dans la démo */
+.demo-try{display:flex;gap:12px 24px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#f6f4ff;border-color:#dcd6fb}
+.demo-try h3{margin:0 0 4px}.demo-try .blurb{margin:0;max-width:72ch}.demo-act{display:flex;flex-direction:column;align-items:flex-end;gap:6px}.demo-act .blurb:empty{display:none}
+.demo-b{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;background:#fdf3de;border-bottom:1px solid #f2cf8e;color:#5c3900;padding:7px 20px;font-size:13.5px}
+.demo-b b{background:#5c3900;color:#fff;border-radius:99px;padding:1px 10px;font-size:12px;letter-spacing:.02em}.demo-b a{margin-left:auto;color:#5c3900;font-weight:600}
+.drop.demo-off{border-style:solid;background:#fdf3de;border-color:#f2cf8e}

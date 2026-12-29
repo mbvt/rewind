@@ -5,9 +5,12 @@ from __future__ import annotations
 import json
 import os
 import re
+import signal
 import socket
+import subprocess
 import sys
 import threading
+import time
 import urllib.error
 import urllib.request
 import webbrowser
@@ -45,7 +48,8 @@ def get_model(cfg, vue=None):
 
 def route(model, path, q):
     if path == "/api/meta":
-        return model.meta()
+        cfg = getattr(model, "cfg", {})
+        return {**model.meta(), "demo": bool(cfg.get("demo")), "demo_dispo": demo_disponible(cfg)}
     if path == "/api/frise":
         return model.frise()
     if path == "/api/day":
@@ -122,6 +126,80 @@ def top10_post(cfg, body):
     return {"pays": pays, "semaines": (r["import"] or {}).get("semaines"), "pct": t["pct"], "verifiables": t["verifiables"]}
 
 
+# ---------------------------------------------------------------------------------------------
+# Bouton « Essayer avec des données fictives » : la démo tourne dans un second processus, avec sa propre configuration
+# (demo/config.json) et sa propre base. Rien n'est partagé avec le Rewind de la personne, pas même la mémoire.
+DEMO_CFG = "demo/config.json"
+_demo = {"proc": None, "url": None}
+_demo_lock = threading.Lock()
+
+
+def demo_disponible(cfg):
+    """La démo est livrée avec le code (dossier demo/). On ne la propose pas depuis la démo elle-même."""
+    root = cfg.get("_root")
+    return bool(root) and not cfg.get("demo") and (Path(root) / DEMO_CFG).is_file() and (Path(root) / "demo" / "generer.py").is_file()
+
+
+def lancer_demo(cfg, port_actuel, run=subprocess.run, popen=subprocess.Popen, occupe=None, pret=None, attente=30.0):
+    """Génère et importe la démo la première fois, puis la sert sur un autre port. → {"url": …}. Un second clic
+    retrouve la démo déjà lancée. Les commandes sont fixes : rien de ce qu'envoie la page n'y entre."""
+    occupe, pret = occupe or _occupe, pret or _est_rewind
+    if not demo_disponible(cfg):
+        raise ValueError("démo indisponible")
+    root = Path(cfg["_root"])
+    py = sys.executable
+    with _demo_lock:
+        p = _demo["proc"]
+        if p is not None and p.poll() is None:
+            return {"url": _demo["url"]}
+        dcfg = json.loads((root / DEMO_CFG).read_text(encoding="utf-8"))
+        db = root / dcfg.get("db", "demo/rewind-demo.db")
+        etapes = [("génération des exports fictifs", ["demo/generer.py"]),
+                  ("import", ["-m", "rewind", "import", "--config", DEMO_CFG]),
+                  ("Top 10", ["-m", "rewind", "top10", dcfg.get("data_root", "demo/exports") + "/top10/all-weeks-countries.tsv",
+                              "--pays", "FR,ES", "--config", DEMO_CFG])]
+        if not db.exists():
+            for nom, args in etapes:
+                try:
+                    r = run([py, *args], cwd=str(root), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                            stderr=subprocess.PIPE, timeout=600)
+                    ok = r.returncode == 0
+                except (OSError, subprocess.SubprocessError):
+                    ok = False
+                if not ok:
+                    if db.exists():          # base de démo incomplète : elle sera refaite au prochain essai
+                        db.unlink()
+                    raise RuntimeError(f"La démo n'a pas pu être préparée (étape : {nom}).")
+        port = next((x for x in range(PORT + 1, PORT + 40) if x != port_actuel and not occupe(x)), None)
+        if port is None:
+            raise RuntimeError("Aucun port libre pour lancer la démo.")
+        try:
+            proc = popen([py, "-m", "rewind", "serve", "--config", DEMO_CFG, "--port", str(port), "--sans-navigateur"],
+                         cwd=str(root), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            raise RuntimeError("La démo n'a pas pu démarrer.") from None
+        fin = time.monotonic() + attente
+        while not pret(port):
+            if proc.poll() is not None or time.monotonic() > fin:
+                proc.terminate()
+                raise RuntimeError("La démo n'a pas pu démarrer.")
+            time.sleep(0.2)
+        _demo.update(proc=proc, url=f"http://127.0.0.1:{port}")
+        return {"url": _demo["url"]}
+
+
+def arreter_demo():
+    """La démo s'arrête avec Rewind (fenêtre fermée, Ctrl+C)."""
+    p = _demo["proc"]
+    if p is not None and p.poll() is None:
+        p.terminate()
+        try:
+            p.wait(5)
+        except subprocess.TimeoutExpired:
+            p.kill()
+    _demo.update(proc=None, url=None)
+
+
 def make_handler(cfg):
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -159,8 +237,16 @@ def make_handler(cfg):
             js = lambda code, d: self._send(code, json.dumps(d, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
             if not self._local():
                 return js(403, {"error": "refusé"})
+            if cfg.get("demo") and u.path in ("/api/upload", "/api/import"):
+                return js(403, {"error": "C'est la démo : ajoute tes exports dans ton Rewind, pas ici."})
             try:
                 n = int(self.headers.get("Content-Length") or 0)
+                if u.path == "/api/demo":
+                    self.rfile.read(min(n, 1 << 12))
+                    try:
+                        return js(200, lancer_demo(cfg, self.server.server_address[1]))
+                    except RuntimeError as e:
+                        return js(500, {"error": str(e)})
                 if u.path == "/api/upload":
                     if n > depot.MAX_BYTES:
                         return js(413, {"file": q.get("name", ["?"])[0], "status": "refusé", "message": "Fichier trop volumineux (4 Gio au plus)."})
@@ -255,6 +341,10 @@ def _peut_ouvrir_navigateur():
     return sys.platform in ("win32", "darwin") or bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
 
 
+def _interrompre(*_):
+    raise KeyboardInterrupt
+
+
 def serve(cfg, port=None, navigateur=True):
     port, deja, msg = choisir_port(port)
     url = f"http://127.0.0.1:{port}"
@@ -271,10 +361,15 @@ def serve(cfg, port=None, navigateur=True):
     print(f"Rewind : {url}  (laisse cette fenêtre ouverte ; Ctrl+C pour arrêter)", flush=True)
     if ouvrir:
         threading.Timer(0.5, webbrowser.open, (url,)).start()
+    for nom in ("SIGTERM", "SIGHUP"):       # fenêtre fermée, `kill` : on passe aussi par l'arrêt de la démo
+        if hasattr(signal, nom):
+            signal.signal(getattr(signal, nom), _interrompre)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
+    finally:
+        arreter_demo()
 
 
 # ---------------------------------------------------------------------------------------------

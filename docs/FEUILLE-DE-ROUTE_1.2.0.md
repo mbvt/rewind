@@ -1,8 +1,10 @@
-# Rewind — feuille de route (1.1.0)
+# Rewind — feuille de route (1.2.0)
 
 État au 13 décembre 2026, version 0.10.0 (0.11.0 en revue). Ce document propose l'ordre des prochains chantiers. Aucune date n'est promise : l'ordre peut changer selon les exports réellement reçus.
 
 Ajouts du 17 décembre 2026 (1.1.0) : l'auto-hébergement (§ 6, détail dans `HEBERGEMENT_1.1.0.md`) et l'idée des notes et humeurs (§ 7, à revoir).
+
+Ajouts du 29 décembre 2026 (1.2.0) : la prise en main sans terminal (§ 2 et § 6) : lanceurs à double-cliquer, bouton « Essayer avec des données fictives », zip publié sur la page Releases.
 
 Les faits sur les formats viennent de pages d'aide officielles et de lecteurs open source, relevés le 12 décembre 2026. Tout ce qui est marqué **à confirmer** doit être vérifié sur un vrai fichier avant d'écrire le lecteur.
 
@@ -33,7 +35,8 @@ Chaque ajout suit la procédure du § 5 de `FORMATS_1.3.0.md` : détection, lect
 | 0.16.0 | Apple Music, Strava | à faire |
 | 0.17.0 | Suivi des demandes et rappel de fraîcheur | à faire |
 | avant 1.0.0 | **Auto-hébergement, priorité 1** : contrôle d'hôte sur les lectures, Windows (fuseaux, encodage) | fait (PR #9), voir `HEBERGEMENT_1.1.0.md` |
-| 1.0.0 | Licence, guide de contribution, installation en une commande, dossier de données séparé | à faire |
+| avant 1.0.0 | **Prise en main sans terminal** : lanceurs à double-cliquer (Windows, macOS, Linux), bouton « Essayer avec des données fictives », zip sur la page Releases | fait, voir § 6 ; à essayer sur un vrai Mac et un vrai Windows |
+| 1.0.0 | Guide de contribution, commande `rewind` installable, dossier de données séparé | à faire (licence MIT : faite) |
 | plus tard | Deezer, Disney+, Letterboxd, Instagram, Google Maps | en attente d'un vrai export ou d'un besoin |
 | à revoir | **Notes et humeurs** sur les journées | idée, voir § 7 |
 | à revoir | Mode serveur (`--host`, mot de passe obligatoire, systemd, Docker) | seulement si le besoin se confirme : le tunnel SSH suffit d'ici là |
@@ -127,8 +130,9 @@ Aujourd'hui, Bankin' est « la seule source des dépenses ». Ajouter Revolut ou
 - **Suivi des demandes** (0.17.0). Noter pour chaque service la date de la demande ; Rewind affiche l'échéance légale d'un mois et le délai réellement constaté. Tout reste local, dans un fichier personnel jamais versionné.
 - **Rappel de fraîcheur.** « Ton export Spotify date de huit mois » sur la carte du service, avec le lien pour redemander. Utile surtout pour les banques à historique court.
 - **Kit contributeur** (1.0.0). Un guide pas à pas à partir du § 5 de `FORMATS`, un générateur de faux export par fournisseur dans `demo/`, et les trois tests imposés : import, réimport sans doublon, recouvrement par un export plus récent.
-- **Licence.** Le dépôt n'en a pas : sans licence, personne n'a le droit de réutiliser le code. À choisir avant d'inviter des contributions (MIT par défaut).
-- **Installation en une commande.** Un point d'entrée `rewind` installable, pour ne plus dépendre du dossier courant.
+- **Licence.** MIT, choisie avant de rendre le dépôt public (fichier `LICENSE`).
+- **Démarrer sans terminal** (fait). Un zip publié sur la page Releases à chaque tag `v*` (workflow `.github/workflows/release.yml`, après les tests), et trois lanceurs à double-cliquer : `Rewind.bat`, `Rewind.command`, `rewind.sh`. Ils trouvent Python, expliquent comment l'installer s'il manque, ajoutent `tzdata` sous Windows avec l'accord de la personne, puis lancent `serve`. Sur l'accueil vide, le bouton « Essayer avec des données fictives » lance la démo à part. Reste à faire : les essayer sur un vrai Mac et un vrai Windows ; plus tard, signer les lanceurs ou proposer une vraie application, pour éviter l'avertissement du premier lancement.
+- **Installation en une commande.** Un point d'entrée `rewind` installable, pour ne plus dépendre du dossier courant. Moins urgent depuis les lanceurs : il sert surtout à qui utilise un terminal.
 - **Installation avec un assistant.** `AGENTS.md`, à la racine, guide un LLM : repérage du système, démo, demandes d'export, ajout, analyses, sans jamais lui faire lire les exports. À tenir à jour quand une commande change.
 - **Auto-hébergement.** L'état des lieux et l'ordre des chantiers sont dans `HEBERGEMENT_1.1.0.md` : l'ordinateur personnel est couvert (Windows à corriger), le serveur passe aujourd'hui par un tunnel SSH.
 - **Logos.** Décision du 17/12/2026 : logos officiels pour Netflix, Spotify, YouTube, TikTok et Uber (tracés Simple Icons, non modifiés), uniquement pour désigner la source d'une donnée. Amazon, Prime Video et Bankin' gardent un pictogramme maison, faute de tracé disponible. Tout est dans `LOGO` (`rewind/web/app.js`) : retirer une ligne ramène le pictogramme. À revoir avant de rendre le dépôt public (charte de chaque marque).
@@ -165,3 +169,4 @@ Proposition : commencer par la note seule (un texte par jour, affiché dans Jour
 4. Une décision sur Google Maps : floutage par ville, ou exclu.
 5. Une décision sur les notes et humeurs (§ 7) : note seule, note et humeur, ou import d'une application dédiée.
 6. Un essai sur un vrai Windows des corrections de la PR #9 (fuseaux, encodage), simulées sous Linux jusqu'ici.
+7. Un essai des lanceurs sur un vrai Mac (`Rewind.command`, avertissement du premier lancement) et un vrai Windows (`Rewind.bat`, installation de `tzdata`), depuis le zip de la page Releases.

@@ -973,6 +973,29 @@ const post = (url, body, onProgress) => new Promise((ok, ko) => {
 });
 
 const phoneIcon = () => { const s = sv("svg", {viewBox: "0 0 24 24", width: 13, height: 13, "aria-hidden": "true"}); s.append(sv("rect", {x: 7, y: 3, width: 10, height: 18, rx: 2.5, fill: "none", stroke: "currentColor", "stroke-width": 2}), sv("line", {x1: 11, x2: 13, y1: 17.5, y2: 17.5, stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round"})); return s; };
+// Bouton « Essayer avec des données fictives » (écran d'accueil vide) : le serveur prépare la démo, la lance à part,
+// avec sa propre base, puis la page s'y rend. La démo affiche un lien pour revenir ici.
+const RETOUR = (() => { const p = new URLSearchParams(location.search).get("retour") || ""; return /^\d{2,5}$/.test(p) ? `${location.protocol}//${location.hostname}:${p}/` : null; })();
+function demoTry() {
+  const btn = h("button", {class: "primary"}, "Essayer avec des données fictives"), msg = h("p", {class: "blurb", role: "status"});
+  btn.onclick = async () => {
+    btn.disabled = true; msg.textContent = "Préparation de la démo : quelques secondes…";
+    try {
+      const r = await postJSON("/api/demo", {});
+      location.href = `${r.url}/${location.port ? "?retour=" + location.port : ""}#/`;
+    } catch (e) { msg.textContent = "Impossible de lancer la démo : " + e.message; btn.disabled = false; }
+  };
+  return h("div", {class: "panel demo-try"},
+    h("div", null, h("h3", null, "Tes exports ne sont pas encore arrivés ?"),
+      h("p", {class: "blurb"}, "Découvre Rewind avec une personne inventée : deux ans d'écoutes, de séries, de vidéos et de trajets, tous fictifs. La démo s'ouvre à part : tes données n'y sont jamais mélangées.")),
+    h("div", {class: "demo-act"}, btn, msg));
+}
+function demoBanner() {
+  if (!S.meta.demo || document.querySelector(".demo-b")) return;
+  document.querySelector(".subbar").after(h("div", {class: "demo-b", role: "note"},
+    h("b", null, "Démo"), h("span", null, "Tout ce que tu vois ici est inventé. Tes vraies données ne sont pas touchées."),
+    RETOUR ? h("a", {href: RETOUR}, "← Revenir à mon Rewind") : null));
+}
 async function viewAdd() {
   A.cat = await api("/api/providers");
   const root = h("div", {class: "add"});
@@ -995,6 +1018,10 @@ async function viewAdd() {
       h("p", {class: "drop-s"}, sel ? "Tel que tu l'as reçu : inutile de le renommer ou de l'extraire." : "Rewind reconnaît le service d'après le contenu. Choisis un service ci-dessus pour savoir quel fichier demander."),
       h("button", {class: "primary", disabled: A.busy, onclick: () => input.click()}, A.busy ? "Import en cours…" : "Choisir un fichier"), input,
       sel ? h("p", {class: "drop-f"}, "Fichiers attendus : ", sel.expects.flatMap((x, i) => [i ? " · " : "", h("code", null, x)])) : h("p", {class: "drop-f"}, "Formats acceptés : ", h("code", null, ".zip"), " ", h("code", null, ".csv"), " ", h("code", null, ".json")));
+    const zoneOrDemo = S.meta.demo ? h("div", {class: "drop demo-off"},
+      h("p", {class: "drop-t"}, "Ici, c'est la démo : rien ne peut y être ajouté."),
+      h("p", {class: "drop-s"}, "Pour ajouter tes exports, reviens à ton Rewind. Les explications ci-dessus restent valables."),
+      RETOUR ? h("a", {class: "btn-a", href: RETOUR}, "← Revenir à mon Rewind") : null) : zone;
     const how = sel ? h("div", {class: "panel how"},
       h("h3", null, `Comment obtenir l'export ${sel.label}`),
       h("ol", null, sel.how.map((x) => h("li", null, x))),
@@ -1011,9 +1038,10 @@ async function viewAdd() {
       h("p", {class: "lead"}, empty ? "Rewind croise les exports de tes services pour te raconter tes journées. Commence par en déposer un : choisis un service pour voir comment demander tes données, puis dépose le fichier reçu."
         : "Choisis un service pour voir quel fichier demander, puis dépose-le tel que tu l'as reçu. Un export plus récent complète les précédents."),
       h("p", {class: "local"}, h("span", {class: "lock", "aria-hidden": "true"}, "⌂"), " Les fichiers vont de ton navigateur à ce programme, sur cette machine. Rien n'est envoyé ailleurs."),
+      ...(empty && S.meta.demo_dispo ? [demoTry()] : []),
       tiles, apps.length ? h("p", {class: "where-note"}, "Presque tous les exports se demandent sur le site du service. ", h("span", {class: "pwhere"}, phoneIcon(), "Appli mobile"),
         ` : ${apps.map((p) => p.label).join(" et ")} se ${apps.length > 1 ? "demandent" : "demande"} depuis l'application, sur ton téléphone.`) : null,
-      h("div", {class: "add-cols" + (sel ? "" : " solo")}, zone, how), ...(rows ? [rows] : []));
+      h("div", {class: "add-cols" + (sel ? "" : " solo")}, zoneOrDemo, how), ...(rows ? [rows] : []));
   };
   const rowNode = (r) => h("div", {class: "up st-" + r.cls},
     r.provider ? srcIcon(r.provider, 28) : h("span", {class: "up-q", "aria-hidden": "true"}, "?"),
@@ -1708,7 +1736,7 @@ async function reloadAll() {
 
 async function init() {
   [S.meta, S.frise, S.home] = await Promise.all([api("/api/meta"), api("/api/frise"), api("/api/home")]);
-  renderHyp(); fillVue(); markEmpty();
+  renderHyp(); fillVue(); markEmpty(); demoBanner();
   $("vue").addEventListener("change", (x) => { localStorage.setItem("rewind.vue", x.target.value); reloadAll(); });
   $("tab-top10").hidden = !T10();
   $("date").addEventListener("change", (e) => { if (e.target.value) location.hash = dayHref(e.target.value); });
