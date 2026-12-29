@@ -1,0 +1,28 @@
+# Données personnelles : jamais dans le dépôt
+data/
+exports/
+A-importer/*
+config.json
+maquettes/
+presentation/
+__pycache__/
+*.pyc
+!A-importer/.gitkeep
+*.db
+.DS_Store
+# Notes de travail avec des chiffres personnels (versions publiables dans docs/)
+/LISEZMOI_*.md
+/FORMATS_*.md
+# Démo : exports fictifs régénérables (python3 demo/generer.py)
+demo/exports/
+demo/A-importer/
+demo/*.db
+demo/abonnements.json
+!demo/config.json
+# Alias Top 10 personnels (titres vus)
+/top10_alias.json
+# Abonnements personnels (montants, rapprochements)
+/abonnements.json
+# Personnes et attributions (noms, profils, appareils)
+/personnes.json
+demo/personnes.json

@@ -1,0 +1,59 @@
+{
+  "_doc": [
+    "Modèle générique : copier en abonnements.json (fichier personnel, jamais versionné) ou utiliser le formulaire de la vue Abonnements.",
+    "Les périodes de facturation sont générées depuis rewind/tarifs_abonnements.json (grille du pays de facturation) ; « periodes » ne sert qu'aux corrections : montant corrigé, changement de formule, pause.",
+    "rapprochements : décisions prises dans l'interface sur les opérations Bankin' proposées (confirme / rejete)."
+  ],
+  "abonnements": [
+    {
+      "id": "netflix-1",
+      "service": "netflix",
+      "formule": "Standard",
+      "options": [],
+      "pays": "FR",
+      "debut": "2020-01-15",
+      "jour": 15,
+      "moyen": "carte",
+      "periodes": [
+        {
+          "du": "2023-06-01",
+          "au": "2023-07-31",
+          "pause": true,
+          "source": "saisie"
+        }
+      ]
+    },
+    {
+      "id": "spotify-1",
+      "service": "spotify",
+      "formule": "Premium Personnel",
+      "options": [],
+      "pays": "FR",
+      "debut": "2022-03-02",
+      "jour": 2,
+      "moyen": "paypal",
+      "periodes": [
+        {
+          "du": "2024-06-01",
+          "au": "2024-06-30",
+          "montant": 10.99,
+          "source": "saisie"
+        }
+      ]
+    },
+    {
+      "id": "autre-1",
+      "service": "autre",
+      "nom": "Service exemple",
+      "pays": "FR",
+      "debut": "2024-09-10",
+      "fin": "2025-03-10",
+      "moyen": "autre",
+      "montant": 4.99,
+      "devise": "EUR",
+      "options": [],
+      "periodes": []
+    }
+  ],
+  "rapprochements": []
+}

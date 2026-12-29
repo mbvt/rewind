@@ -1,0 +1,46 @@
+{
+  "_doc": [
+    "Modèle générique : copier en personnes.json (fichier personnel, jamais versionné) ou utiliser l'écran « Qui regarde ? ».",
+    "Priorité : exception, puis règle (la plus précise, à égalité la plus récente), puis profil, puis « Moi ».",
+    "Règle : source (netflix, spotify, prime) et au moins un critère parmi profil, appareil, serie (série, film, artiste ou émission), titre, du, au, heures [début, fin] (un créneau peut passer minuit : [22, 2]).",
+    "exceptions : { identifiant d'un visionnage : personne }, créées par le bouton « Ce n'est pas moi »."
+  ],
+  "personnes": [
+    {
+      "id": "moi",
+      "nom": "Moi"
+    },
+    {
+      "id": "p-partenaire",
+      "nom": "Partenaire"
+    },
+    {
+      "id": "p-enfants",
+      "nom": "Enfants"
+    }
+  ],
+  "profils": {
+    "netflix": {
+      "Nom du profil Netflix": "p-partenaire"
+    }
+  },
+  "regles": [
+    {
+      "id": "r-enceinte",
+      "personne": "p-enfants",
+      "source": "spotify",
+      "appareil": "Partenaire · sonos"
+    },
+    {
+      "id": "r-matin",
+      "personne": "p-enfants",
+      "source": "netflix",
+      "appareil": "Nom de la télé",
+      "heures": [
+        7,
+        9
+      ]
+    }
+  ],
+  "exceptions": {}
+}

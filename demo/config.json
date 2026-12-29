@@ -1,0 +1,27 @@
+{
+  "_doc": "Configuration de démonstration : données 100 % fictives générées par demo/generer.py.",
+  "timezone": "Europe/Paris",
+  "data_root": "demo/exports",
+  "inbox": "demo/A-importer",
+  "db": "demo/rewind-demo.db",
+  "netflix_profiles": [
+    "Démo"
+  ],
+  "top10": {
+    "pays_par_defaut": "FR",
+    "pays_importes": [
+      "FR",
+      "ES"
+    ],
+    "alias": "demo/top10_alias.json"
+  },
+  "abonnements": {
+    "_doc": "Abonnements fictifs générés par demo/generer.py ; montants affichés dans la vue Abonnements.",
+    "fichier": "demo/abonnements.json",
+    "afficher_montants": true
+  },
+  "personnes": {
+    "_doc": "Personnes fictives générées par demo/generer.py.",
+    "fichier": "demo/personnes.json"
+  }
+}

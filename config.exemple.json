@@ -1,0 +1,53 @@
+{
+  "_doc": "Facultatif : sans config.json, Rewind range les exports dans ./exports et utilise ces réglages. Copier ce fichier en config.json pour les changer.",
+  "timezone": "Europe/Paris",
+  "data_root": "exports",
+  "scan": [
+    "05_Banque",
+    "01_Video-et-musique",
+    "04_Uber",
+    "02_Google/*_takeout-youtube"
+  ],
+  "inbox": "A-importer",
+  "db": "data/rewind.db",
+  "netflix_profiles": [],
+  "personnes": {
+    "_doc": "Qui regarde ? Profils Netflix, appareils Spotify et Prime Video attribués à des personnes, règles et exceptions : fichier personnel (jamais versionné), modifiable depuis l'écran « Qui regarde ? ». netflix_profiles reste compris : un profil absent de la liste et attribué à personne va dans « Autres profils », masqué par défaut. Modèle : personnes.exemple.json.",
+    "fichier": "personnes.json"
+  },
+  "bank": {
+    "include_maybe_income": false,
+    "reserve_per_month": 0
+  },
+  "top10": {
+    "_doc": "Top 10 Netflix : pays d'un visionnage = celui de l'export Netflix complet (colonne Country), sinon la période ci-dessous qui contient la date, sinon pays_par_defaut. Alias personnels : top10_alias.json à la racine.",
+    "pays_par_defaut": "FR",
+    "pays_importes": [
+      "FR",
+      "ES"
+    ],
+    "periodes": [
+      {
+        "pays": "ES",
+        "du": "2021-09-01",
+        "au": "2022-06-30"
+      }
+    ],
+    "pays_du_visionnage": true,
+    "alias": "top10_alias.json"
+  },
+  "abonnements": {
+    "_doc": "Vue Abonnements : montants affichés UNIQUEMENT dans cette vue si afficher_montants vaut true (contrôlé par python3 -m rewind check). Déclarations dans abonnements.json (modèle : abonnements.exemple.json). Prélèvements recherchés dans Bankin' via le nom du service ou un intermédiaire.",
+    "afficher_montants": false,
+    "fichier": "abonnements.json",
+    "pays_par_defaut": "FR",
+    "intermediaires": [
+      "PAYPAL",
+      "APPLE.COM",
+      "ITUNES",
+      "GOOGLE PLAY"
+    ],
+    "tolerance": 0.02,
+    "fenetre_jours": 3
+  }
+}

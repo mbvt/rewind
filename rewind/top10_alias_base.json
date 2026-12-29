@@ -1,0 +1,12 @@
+{
+  "_doc": "Alias de base : titre affiché par Netflix en France → titre du classement public (souvent l'original anglais). Les titres de droite existent tels quels dans all-weeks-countries.tsv ; ceux de gauche sont les titres français usuels, à compléter ou corriger dans top10_alias.json (personnel, prioritaire). Valeurs possibles : un titre, {\"titre\": …, \"saison\": …}, ou null pour « vérifié : jamais classé ».",
+  "Mercredi": "Wednesday",
+  "La Chronique des Bridgerton": "Bridgerton",
+  "La casa de papel": "Money Heist",
+  "Le Problème à 3 corps": "3 Body Problem",
+  "Mon petit renne": "Baby Reindeer",
+  "La Reine Charlotte : Un chapitre Bridgerton": "Queen Charlotte: A Bridgerton Story",
+  "Toujours là pour toi": "Firefly Lane",
+  "Dahmer - Monstre : L'histoire de Jeffrey Dahmer": "DAHMER",
+  "Monstres : L'histoire de Lyle et Erik Menendez": "Monsters"
+}
