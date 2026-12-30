@@ -1,0 +1,7 @@
+# Lanceurs : fins de ligne imposées, quel que soit le système qui fait le clone ou le zip
+*.bat      text eol=crlf
+*.command  text eol=lf
+*.sh       text eol=lf
+# Hors du zip publié sur la page Releases (git archive)
+.github         export-ignore
+.gitattributes  export-ignore

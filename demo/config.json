@@ -1,5 +1,6 @@
 {
   "_doc": "Configuration de démonstration : données 100 % fictives générées par demo/generer.py.",
+  "demo": true,
   "timezone": "Europe/Paris",
   "data_root": "demo/exports",
   "inbox": "demo/A-importer",

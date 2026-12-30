@@ -60,7 +60,7 @@ Demande où la personne veut ranger Rewind. Ce dossier contiendra aussi ses donn
 git clone https://github.com/mbvt/rewind && cd rewind
 ```
 
-Sans git : télécharger l'archive zip du dépôt depuis GitHub et l'extraire. Rien d'autre à installer : pas de `pip install`, pas de `npm`.
+Sans git : télécharger https://github.com/mbvt/rewind/releases/latest/download/Rewind.zip (la dernière version publiée sur la page Releases) et l'extraire. Le pas-à-pas par système, à suivre avec la personne, est dans la section « Installer Rewind » du README. Ce zip contient les lanceurs à double-cliquer avec leurs droits d'exécution (voir l'étape 3). Rien d'autre à installer : pas de `pip install`, pas de `npm`.
 
 ## Étape 2 : vérifier, puis montrer la démo
 
@@ -79,9 +79,17 @@ python3 -m rewind top10 demo/exports/top10/all-weeks-countries.tsv --pays FR,ES 
 python3 -m rewind serve --config demo/config.json --port 8766     # http://127.0.0.1:8766
 ```
 
-La démo a sa propre base et ne touche jamais aux vraies données.
+La démo a sa propre base et ne touche jamais aux vraies données. Sans terminal, la personne obtient la même chose avec le bouton **Essayer avec des données fictives** de l'écran d'accueil, affiché tant qu'aucun export n'est ajouté : Rewind prépare la démo une fois, la lance dans un second processus sur un autre port (8766 en général) et y envoie la page. Un bandeau « Démo » le rappelle, avec un lien pour revenir, et la démo refuse les vrais exports. Elle s'arrête avec Rewind.
 
 ## Étape 3 : lancer Rewind
+
+**Les lanceurs à double-cliquer**, à la racine, font cette étape sans terminal : `Rewind.bat` (Windows), `Rewind.command` (macOS) et `rewind.sh` (Linux). Chacun se place dans son dossier, cherche Python 3.9 ou plus (`py -3` puis `python` sous Windows), explique comment l'installer s'il manque, propose sous Windows d'installer `tzdata` si les fuseaux manquent, puis lance `python -m rewind serve` et garde la fenêtre ouverte. Montre-les à la personne : c'est ainsi qu'elle relancera Rewind seule. Les premières fois :
+
+- **macOS** bloque un fichier téléchargé : clic droit sur `Rewind.command`, « Ouvrir », puis « Ouvrir » (jusqu'à macOS 14) ; depuis macOS 15, Réglages Système › Confidentialité et sécurité › « Ouvrir quand même » après un premier essai.
+- **Windows** peut afficher « Windows a protégé votre ordinateur » : « Informations complémentaires », puis « Exécuter quand même ».
+- **Linux** : si le gestionnaire de fichiers ouvre `rewind.sh` dans un éditeur, « Exécuter comme un programme » ou `sh rewind.sh`. `sh rewind.sh --raccourci` ajoute Rewind au menu des applications.
+
+Avec un terminal :
 
 ```bash
 python3 -m rewind serve        # ouvre http://127.0.0.1:8765, Ctrl+C pour arrêter
@@ -148,7 +156,7 @@ Présente ensuite les vues plutôt que leur contenu : **Parcourir** (calendrier 
 
 ## Mettre à jour et sauvegarder
 
-- **Mettre à jour** : `git pull`, puis `python3 -m rewind import`. Les fichiers dont le lecteur a changé sont relus une fois, sans doublon. Relance ensuite `serve`.
+- **Mettre à jour** : `git pull`, puis `python3 -m rewind import`. Installation depuis le zip : extraire le nouveau zip, y recopier ce que liste « Sauvegarder » ci-dessous depuis l'ancien dossier, puis relancer avec le lanceur. Les fichiers dont le lecteur a changé sont relus une fois, sans doublon. Relance ensuite `serve`.
 - **Sauvegarder** : copier `data/`, `exports/`, et s'ils existent `config.json`, `abonnements.json`, `personnes.json`, `top10_alias.json`. Restaurer revient à remettre ces éléments dans un dépôt fraîchement téléchargé. Propose une première sauvegarde une fois les exports importés.
 
 ## En cas de problème
@@ -161,6 +169,9 @@ Présente ensuite les vues plutôt que leur contenu : **Parcourir** (calendrier 
 | « Le port … est déjà pris » | `--port` donné alors qu'un programme l'utilise | prendre le port proposé, ou lancer sans `--port` |
 | `Address already in use` | version de Rewind antérieure au choix automatique du port | `git pull` ; à défaut, `--port 8770` |
 | `No module named rewind` | mauvais dossier | se placer à la racine du dépôt |
+| « Le dossier de Rewind est incomplet » (lanceur) | lanceur lancé depuis le zip sans l'extraire, ou sorti de son dossier | extraire le zip, relancer depuis le dossier extrait |
+| macOS : « impossible d'ouvrir… développeur non identifié » | quarantaine des fichiers téléchargés | clic droit › Ouvrir, ou « Ouvrir quand même » dans Confidentialité et sécurité |
+| `Rewind.command` : « permission refusée » | droits d'exécution perdus (zip refait à la main) | `chmod +x Rewind.command`, ou reprendre le zip de la page Releases |
 | 403 « refusé » à l'ajout d'un fichier | page ouverte sous un autre nom que `127.0.0.1` ou `localhost` | ouvrir `http://127.0.0.1:8765`, ou tunnel SSH |
 | « non reconnu » | mauvais format d'export | voir le message de l'onglet **＋ Ajouter** |
 | Heures décalées | fuseau réglé après l'import | corriger `timezone`, puis demander avant de réimporter dans une base neuve |
@@ -174,7 +185,7 @@ Si une erreur ne figure pas ici, donne-la telle quelle à la personne et ne cont
 - `serve` tourne et la personne a ouvert la page elle-même.
 - Chaque export fourni est « importé » ou a une explication, et les demandes encore en attente sont listées avec leur délai.
 - `python3 -m rewind check` annonce « 0 anomalie(s) ».
-- La personne sait relancer Rewind seule (une commande) et où sont ses données.
+- La personne sait relancer Rewind seule (double-clic sur le lanceur, ou une commande) et où sont ses données.
 
 Termine par un court compte rendu : ce qui est installé et où, la commande pour relancer, les exports en attente, ce que tu as dû adapter à sa machine.
 
