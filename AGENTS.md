@@ -86,7 +86,7 @@ La démo a sa propre base et ne touche jamais aux vraies données. Sans terminal
 **Les lanceurs à double-cliquer**, à la racine, font cette étape sans terminal : `Rewind.bat` (Windows), `Rewind.command` (macOS) et `rewind.sh` (Linux). Chacun se place dans son dossier, cherche Python 3.9 ou plus (`py -3` puis `python` sous Windows), explique comment l'installer s'il manque, propose sous Windows d'installer `tzdata` si les fuseaux manquent, puis lance `python -m rewind serve` et garde la fenêtre ouverte. Montre-les à la personne : c'est ainsi qu'elle relancera Rewind seule. Les premières fois :
 
 - **macOS** bloque un fichier téléchargé : clic droit sur `Rewind.command`, « Ouvrir », puis « Ouvrir » (jusqu'à macOS 14) ; depuis macOS 15, Réglages Système › Confidentialité et sécurité › « Ouvrir quand même » après un premier essai.
-- **Windows** peut afficher « Windows a protégé votre ordinateur » : « Informations complémentaires », puis « Exécuter quand même ».
+- **Windows 11** bloque sans recours un `.bat` venu d'Internet quand le Contrôle intelligent des applications est actif (« … a bloqué un fichier potentiellement dangereux », seul bouton « OK »). Il faut débloquer le zip **avant** de l'extraire : clic droit sur `Rewind.zip` › Propriétés › cocher « Débloquer ». Dossier déjà extrait : `Get-ChildItem -Recurse | Unblock-File` dans PowerShell, depuis le dossier de Rewind. Ne propose pas de désactiver le Contrôle intelligent des applications. Ensuite, Windows peut encore afficher « Windows a protégé votre ordinateur » : « Informations complémentaires », puis « Exécuter quand même ».
 - **Linux** : si le gestionnaire de fichiers ouvre `rewind.sh` dans un éditeur, « Exécuter comme un programme » ou `sh rewind.sh`. `sh rewind.sh --raccourci` ajoute Rewind au menu des applications.
 
 Avec un terminal :
@@ -170,6 +170,7 @@ Présente ensuite les vues plutôt que leur contenu : **Parcourir** (calendrier 
 | `Address already in use` | version de Rewind antérieure au choix automatique du port | `git pull` ; à défaut, `--port 8770` |
 | `No module named rewind` | mauvais dossier | se placer à la racine du dépôt |
 | « Le dossier de Rewind est incomplet » (lanceur) | lanceur lancé depuis le zip sans l'extraire, ou sorti de son dossier | extraire le zip, relancer depuis le dossier extrait |
+| Windows : « Contrôle intelligent des applications a bloqué un fichier potentiellement dangereux » | marque « venu d'Internet » sur `Rewind.bat` | débloquer le zip avant de l'extraire, ou `Get-ChildItem -Recurse \| Unblock-File` dans le dossier |
 | macOS : « impossible d'ouvrir… développeur non identifié » | quarantaine des fichiers téléchargés | clic droit › Ouvrir, ou « Ouvrir quand même » dans Confidentialité et sécurité |
 | `Rewind.command` : « permission refusée » | droits d'exécution perdus (zip refait à la main) | `chmod +x Rewind.command`, ou reprendre le zip de la page Releases |
 | 403 « refusé » à l'ajout d'un fichier | page ouverte sous un autre nom que `127.0.0.1` ou `localhost` | ouvrir `http://127.0.0.1:8765`, ou tunnel SSH |

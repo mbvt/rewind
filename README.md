@@ -22,9 +22,9 @@ C'est toujours la dernière version. Les nouveautés de chaque version sont sur 
 **Où le ranger ?** Vos données seront rangées dans le dossier de Rewind. Choisissez un endroit où le garder (Documents, par exemple), et évitez un dossier synchronisé dans le cloud (OneDrive, iCloud Drive, Dropbox) si vous voulez que tout reste sur l'ordinateur.
 
 ### Windows
-1. **Extrayez le zip** : dans Téléchargements, clic droit sur `Rewind.zip` › « Extraire tout… », puis choisissez le dossier où garder Rewind. Ne lancez rien depuis le zip sans l'extraire.
-2. **Double-cliquez sur `Rewind.bat`** dans le dossier extrait. Si les extensions sont masquées, il s'appelle simplement « Rewind », de type « Fichier de commandes Windows ».
-3. **La première fois**, Windows peut afficher « Windows a protégé votre ordinateur » : cliquez sur « Informations complémentaires », puis « Exécuter quand même ».
+1. **Débloquez le zip avant de l'extraire** : dans Téléchargements, clic droit sur `Rewind.zip` › « Propriétés ». En bas de l'onglet « Général », cochez « Débloquer », puis « OK ». Sans cette étape, Windows 11 peut refuser d'ouvrir `Rewind.bat` (« Contrôle intelligent des applications a bloqué un fichier potentiellement dangereux »), car il vient d'Internet. Si la case n'apparaît pas, le zip est déjà débloqué.
+2. **Extrayez le zip** : clic droit sur `Rewind.zip` › « Extraire tout… », puis choisissez le dossier où garder Rewind. Ne lancez rien depuis le zip sans l'extraire.
+3. **Double-cliquez sur `Rewind.bat`** dans le dossier extrait. Si les extensions sont masquées, il s'appelle simplement « Rewind », de type « Fichier de commandes Windows ». Windows peut encore afficher « Windows a protégé votre ordinateur » : cliquez sur « Informations complémentaires », puis « Exécuter quand même ».
 4. **Si Python manque**, la fenêtre l'explique : allez sur [python.org/downloads](https://www.python.org/downloads/), cliquez sur « Download Python », ouvrez le fichier téléchargé, cliquez sur « Install Now », puis double-cliquez de nouveau sur `Rewind.bat`.
 5. **S'il manque « tzdata »**, la fenêtre l'explique aussi. Ce paquet officiel donne à Python les fuseaux horaires, que Windows n'a pas. Appuyez sur une touche : il s'installe une seule fois (il faut Internet).
 6. **Une fenêtre noire reste ouverte**, et Rewind s'ouvre dans votre navigateur.
@@ -60,6 +60,7 @@ C'est toujours la dernière version. Les nouveautés de chaque version sont sur 
 | La fenêtre dit qu'il manque Python, ou qu'il est trop ancien | Installez Python depuis [python.org/downloads](https://www.python.org/downloads/), puis relancez. |
 | « Le dossier de Rewind est incomplet » | Le zip n'a pas été extrait, ou le lanceur a été sorti de son dossier. Extrayez le zip, et lancez le lanceur qui est dans le dossier extrait. |
 | Mac : « permission refusée », ou rien ne se passe | `Rewind.command` a perdu ses droits d'exécution (zip refait à la main, ou extrait par un outil qui ne les garde pas). Reprenez `Rewind.zip` et extrayez-le par un double-clic dans le Finder. |
+| Windows : « Contrôle intelligent des applications a bloqué un fichier potentiellement dangereux » | Le zip n'a pas été débloqué avant l'extraction. Supprimez le dossier extrait, débloquez `Rewind.zip` (clic droit › « Propriétés » › cocher « Débloquer » › « OK »), puis extrayez-le de nouveau. Si vous avez déjà ajouté des exports, gardez plutôt le dossier : ouvrez-le, tapez `powershell` dans la barre d'adresse, puis `Get-ChildItem -Recurse \| Unblock-File` et Entrée. |
 | La fenêtre se ferme aussitôt (Windows) | Le lanceur attend toujours une touche avant de se fermer : ce n'est pas normal. Reprenez `Rewind.zip`, extrayez-le avec « Extraire tout… » et relancez ; si ça recommence, signalez-le dans les [Issues](https://github.com/mbvt/rewind/issues). |
 | Rien ne s'ouvre dans le navigateur | Ouvrez à la main l'adresse affichée dans la fenêtre (http://127.0.0.1:8765 en général). |
 | « Rewind tourne déjà » | Une autre fenêtre Rewind est ouverte : la page s'ouvre, rien d'autre à faire. |
