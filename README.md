@@ -13,7 +13,7 @@ Chaque service fait son « Wrapped » ou son « Rewind » dans son coin, et aucu
 ## Installer Rewind
 Pas besoin de savoir programmer ni d'ouvrir un terminal : on télécharge un dossier, on double-clique sur un fichier, et Rewind s'ouvre dans le navigateur.
 
-**Ce qu'il faut** : un ordinateur sous Windows, macOS ou Linux, et **Python** 3.9 ou plus récent, un programme gratuit. Il est souvent déjà là sur Mac et Linux. S'il manque, Rewind le dit et explique comment l'installer : vous pouvez donc commencer directement par le téléchargement.
+**Ce qu'il faut** : un ordinateur sous Windows, macOS ou Linux, et **Python** 3.9 ou plus récent, un programme gratuit. Il est souvent déjà là sur Mac et Linux : s'il manque, Rewind le dit et explique comment l'installer. Sous Windows, installez-le d'abord (étape 1 ci-dessous).
 
 ### ⬇ [Télécharger Rewind (zip)](https://github.com/mbvt/rewind/releases/latest/download/Rewind.zip)
 
@@ -22,12 +22,13 @@ C'est toujours la dernière version. Les nouveautés de chaque version sont sur 
 **Où le ranger ?** Vos données seront rangées dans le dossier de Rewind. Choisissez un endroit où le garder (Documents, par exemple), et évitez un dossier synchronisé dans le cloud (OneDrive, iCloud Drive, Dropbox) si vous voulez que tout reste sur l'ordinateur.
 
 ### Windows
-1. **Extrayez le zip** : dans Téléchargements, clic droit sur `Rewind.zip` › « Extraire tout… », puis choisissez le dossier où garder Rewind. Ne lancez rien depuis le zip sans l'extraire.
-2. **Double-cliquez sur `Rewind.bat`** dans le dossier extrait. Si les extensions sont masquées, il s'appelle simplement « Rewind », de type « Fichier de commandes Windows ».
-3. **La première fois**, Windows peut afficher « Windows a protégé votre ordinateur » : cliquez sur « Informations complémentaires », puis « Exécuter quand même ».
-4. **Si Python manque**, la fenêtre l'explique : allez sur [python.org/downloads](https://www.python.org/downloads/), cliquez sur « Download Python », ouvrez le fichier téléchargé, cliquez sur « Install Now », puis double-cliquez de nouveau sur `Rewind.bat`.
-5. **S'il manque « tzdata »**, la fenêtre l'explique aussi. Ce paquet officiel donne à Python les fuseaux horaires, que Windows n'a pas. Appuyez sur une touche : il s'installe une seule fois (il faut Internet).
-6. **Une fenêtre noire reste ouverte**, et Rewind s'ouvre dans votre navigateur.
+1. **Installez Python** si ce n'est pas déjà fait : allez sur [python.org/downloads](https://www.python.org/downloads/), téléchargez la version pour Windows, ouvrez le fichier téléchargé et suivez l'installation (« Install Now » s'il est proposé). Dans le doute, passez à l'étape 2 : l'étape 3 vous dira s'il manque.
+2. **Extrayez le zip** : dans Téléchargements, clic droit sur `Rewind.zip` › « Extraire tout… », puis choisissez le dossier où garder Rewind. Ne lancez rien depuis le zip sans l'extraire.
+3. **Double-cliquez sur `Rewind-Windows.py`** dans le dossier extrait. Si les extensions sont masquées, il s'appelle « Rewind-Windows », de type « Python File ». Si Windows demande « Voulez-vous ouvrir ce fichier ? », cliquez sur « Ouvrir ». S'il demande plutôt « Comment voulez-vous ouvrir ce fichier ? », Python n'est pas installé : fermez et revenez à l'étape 1.
+4. **S'il manque « tzdata »**, la fenêtre l'explique. Ce paquet officiel donne à Python les fuseaux horaires, que Windows n'a pas. Appuyez sur Entrée : il s'installe une seule fois (il faut Internet).
+5. **Une fenêtre noire reste ouverte**, et Rewind s'ouvre dans votre navigateur.
+
+Le dossier contient aussi `Rewind.bat`, un lanceur de secours qui marche même avant l'installation de Python : il explique alors comment l'installer. Windows 11 peut le bloquer parce qu'il vient d'Internet : voir « Ça ne marche pas ? » ci-dessous.
 
 ### Mac
 1. **Extrayez le zip** : Safari le fait souvent tout seul, sinon double-cliquez sur `Rewind.zip`. Déplacez le dossier `Rewind` là où vous voulez le garder.
@@ -60,6 +61,8 @@ C'est toujours la dernière version. Les nouveautés de chaque version sont sur 
 | La fenêtre dit qu'il manque Python, ou qu'il est trop ancien | Installez Python depuis [python.org/downloads](https://www.python.org/downloads/), puis relancez. |
 | « Le dossier de Rewind est incomplet » | Le zip n'a pas été extrait, ou le lanceur a été sorti de son dossier. Extrayez le zip, et lancez le lanceur qui est dans le dossier extrait. |
 | Mac : « permission refusée », ou rien ne se passe | `Rewind.command` a perdu ses droits d'exécution (zip refait à la main, ou extrait par un outil qui ne les garde pas). Reprenez `Rewind.zip` et extrayez-le par un double-clic dans le Finder. |
+| Windows : le double-clic sur `Rewind-Windows.py` ouvre un éditeur de texte, ou demande quelle application utiliser, alors que Python est installé | Python est installé sans l'association des fichiers `.py` (version du Microsoft Store, par exemple). Double-cliquez plutôt sur `Rewind.bat`. |
+| Windows : « Contrôle intelligent des applications a bloqué un fichier potentiellement dangereux » (sur `Rewind.bat`) | Windows bloque les `.bat` venus d'Internet. Utilisez `Rewind-Windows.py`. Pour garder `Rewind.bat` : supprimez le dossier extrait, faites clic droit sur `Rewind.zip` › « Propriétés », cochez « Débloquer » en bas de l'onglet « Général », « OK », puis extrayez de nouveau. Si vous avez déjà ajouté des exports, gardez plutôt le dossier : ouvrez-le, tapez `powershell` dans la barre d'adresse, puis `Get-ChildItem -Recurse \| Unblock-File` et Entrée. |
 | La fenêtre se ferme aussitôt (Windows) | Le lanceur attend toujours une touche avant de se fermer : ce n'est pas normal. Reprenez `Rewind.zip`, extrayez-le avec « Extraire tout… » et relancez ; si ça recommence, signalez-le dans les [Issues](https://github.com/mbvt/rewind/issues). |
 | Rien ne s'ouvre dans le navigateur | Ouvrez à la main l'adresse affichée dans la fenêtre (http://127.0.0.1:8765 en général). |
 | « Rewind tourne déjà » | Une autre fenêtre Rewind est ouverte : la page s'ouvre, rien d'autre à faire. |
@@ -170,7 +173,7 @@ Les captures de ce README se refont à partir de la démo avec `uv run --no-proj
 - [`docs/FORMATS_1.3.0.md`](docs/FORMATS_1.3.0.md) : les formats par fournisseur, la couverture, le croisement des exports, les **abonnements** (grille, génération des périodes, rapprochement, coût par contenu, confidentialité) et l'ajout d'un nouveau fournisseur.
 - [`AGENTS.md`](AGENTS.md) : le guide d'installation et d'utilisation destiné à un assistant (LLM).
 - [`docs/HEBERGEMENT_1.1.0.md`](docs/HEBERGEMENT_1.1.0.md) : l'état des lieux de l'auto-hébergement (ordinateur, serveur à soi), ce qui manque et dans quel ordre.
-- [`docs/FEUILLE-DE-ROUTE_1.2.0.md`](docs/FEUILLE-DE-ROUTE_1.2.0.md) : les prochains chantiers (Revolut, PayPal, import bancaire générique, notes et humeurs…) et les critères pour ajouter un fournisseur.
+- [`docs/FEUILLE-DE-ROUTE_1.2.1.md`](docs/FEUILLE-DE-ROUTE_1.2.1.md) : les prochains chantiers (Revolut, PayPal, import bancaire générique, notes et humeurs…) et les critères pour ajouter un fournisseur.
 
 ## Licence
 Le code et la documentation sont sous licence [MIT](LICENSE) : chacun peut les utiliser, les modifier et les redistribuer, en gardant la mention de copyright. Les logos des services n'en font pas partie (voir ci-dessous).

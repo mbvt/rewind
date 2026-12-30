@@ -1,4 +1,4 @@
-"""Lanceurs à double-cliquer (rewind.sh, Rewind.command, Rewind.bat) et bouton « Essayer avec des données fictives ».
+"""Lanceurs à double-cliquer (rewind.sh, Rewind.command, Rewind-Windows.py, Rewind.bat) et bouton « Essayer avec des données fictives ».
 Le .bat ne peut pas tourner ici : il est vérifié par sa structure (étiquettes, commandes, fins de ligne)."""
 import json
 import os
@@ -157,6 +157,76 @@ class TestLanceurWindows(unittest.TestCase):
         for ligne in self.txt.splitlines():
             if ligne.startswith("echo "):
                 self.assertFalse(re.search(r"[&|<>^%]", ligne), ligne)
+
+
+class TestLanceurPython(unittest.TestCase):
+    """Rewind-Windows.py, lancé par le vrai Python dans une copie du dossier où « rewind » est remplacé par un faux."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name) / "Rewind"
+        (self.dir / "rewind").mkdir(parents=True)
+        shutil.copy(ROOT / "Rewind-Windows.py", self.dir)
+        self.log = Path(self.tmp.name) / "appel.txt"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def faux_rewind(self, code=0):
+        (self.dir / "rewind" / "__main__.py").write_text(
+            "import os, sys\n"
+            f"open({str(self.log)!r}, 'w').write(os.getcwd() + '|' + ' '.join(sys.argv[1:]))\n"
+            f"sys.exit({code})\n")
+
+    def lancer(self, **env):
+        e = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "PIP"))}
+        e.update(env)
+        return subprocess.run([sys.executable, str(self.dir / "Rewind-Windows.py")], cwd=self.tmp.name, env=e,
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", timeout=60)
+
+    def test_lance_rewind_serve_depuis_son_dossier(self):
+        self.faux_rewind()
+        r = self.lancer()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.log.read_text(), f"{self.dir}|serve")
+        self.assertIn("Laisse cette fenêtre ouverte : la fermer arrête Rewind.", r.stdout)
+        self.assertIn("Appuie sur Entrée pour fermer", r.stdout)           # la fenêtre attend avant de fermer
+
+    def test_erreur_de_rewind_signalee(self):
+        self.faux_rewind(code=2)
+        r = self.lancer()
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("arrêté sur une erreur", r.stdout)
+
+    def test_lanceur_seul_hors_du_dossier(self):
+        r = self.lancer()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Le dossier de Rewind est incomplet", r.stdout)
+        self.assertFalse(self.log.exists())
+
+    def test_tzdata_absent_et_installation_impossible(self):
+        try:
+            import tzdata  # noqa: F401
+            self.skipTest("tzdata installé : les fuseaux ne peuvent pas manquer")
+        except ImportError:
+            pass
+        self.faux_rewind()
+        vide = Path(self.tmp.name) / "zoneinfo-vide"
+        vide.mkdir()
+        # Sans base de fuseaux et sans accès à un index : pip échoue tout de suite, sans rien installer.
+        r = self.lancer(PYTHONTZPATH=str(vide), PIP_NO_INDEX="1", PIP_FIND_LINKS=str(vide),
+                        PYTHONUSERBASE=str(Path(self.tmp.name) / "user"))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("tzdata", r.stdout)
+        self.assertIn("n'a pas abouti", r.stdout)
+        self.assertLess(r.stdout.index("Appuie sur Entrée pour l'installer"), r.stdout.index("n'a pas abouti"))
+        self.assertFalse(self.log.exists())                                    # Rewind n'est pas lancé
+
+    def test_syntaxe_lisible_par_un_vieux_python(self):
+        src = (ROOT / "Rewind-Windows.py").read_text(encoding="utf-8")
+        self.assertNotRegex(src, r"\bf[\"']")                                 # pas de f-string (3.6+)
+        self.assertNotIn(":=", src)
+        self.assertTrue(src.startswith("#!/usr/bin/python3\n"))               # le lanceur py choisit un Python 3
 
 
 @unittest.skipUnless((ROOT / ".git").exists() and shutil.which("git"), "dépôt git")

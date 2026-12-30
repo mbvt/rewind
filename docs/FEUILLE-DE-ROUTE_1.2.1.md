@@ -1,6 +1,6 @@
 # Rewind — feuille de route (1.2.0)
 
-État au 13 décembre 2026, version 0.10.0 (0.11.0 en revue) ; tableau du § 2 mis à jour le 30 décembre 2026 (0.13.0). Ce document propose l'ordre des prochains chantiers. Aucune date n'est promise : l'ordre peut changer selon les exports réellement reçus.
+État au 13 décembre 2026, version 0.10.0 (0.11.0 en revue) ; tableau du § 2 mis à jour le 30 décembre 2026 (0.13.1). Ce document propose l'ordre des prochains chantiers. Aucune date n'est promise : l'ordre peut changer selon les exports réellement reçus.
 
 Ajouts du 17 décembre 2026 (1.1.0) : l'auto-hébergement (§ 6, détail dans `HEBERGEMENT_1.1.0.md`) et l'idée des notes et humeurs (§ 7, à revoir).
 
@@ -131,7 +131,7 @@ Aujourd'hui, Bankin' est « la seule source des dépenses ». Ajouter Revolut ou
 - **Rappel de fraîcheur.** « Ton export Spotify date de huit mois » sur la carte du service, avec le lien pour redemander. Utile surtout pour les banques à historique court.
 - **Kit contributeur** (1.0.0). Un guide pas à pas à partir du § 5 de `FORMATS`, un générateur de faux export par fournisseur dans `demo/`, et les trois tests imposés : import, réimport sans doublon, recouvrement par un export plus récent.
 - **Licence.** MIT, choisie avant de rendre le dépôt public (fichier `LICENSE`).
-- **Démarrer sans terminal** (fait). Un zip publié sur la page Releases à chaque tag `v*` (workflow `.github/workflows/release.yml`, après les tests), et trois lanceurs à double-cliquer : `Rewind.bat`, `Rewind.command`, `rewind.sh`. Ils trouvent Python, expliquent comment l'installer s'il manque, ajoutent `tzdata` sous Windows avec l'accord de la personne, puis lancent `serve`. Sur l'accueil vide, le bouton « Essayer avec des données fictives » lance la démo à part. Reste à faire : les essayer sur un vrai Mac et un vrai Windows ; plus tard, signer les lanceurs ou proposer une vraie application, pour éviter l'avertissement du premier lancement.
+- **Démarrer sans terminal** (fait). Un zip publié sur la page Releases à chaque tag `v*` (workflow `.github/workflows/release.yml`, après les tests), et des lanceurs à double-cliquer : `Rewind-Windows.py`, `Rewind.command`, `rewind.sh`, et `Rewind.bat` en secours sous Windows. En 0.13.1, `Rewind-Windows.py` devient le lanceur Windows recommandé : Windows 11 bloque sans recours un `.bat` venu d'Internet quand le Contrôle intelligent des applications est actif, alors qu'un `.py` est ouvert par Python, un programme signé. Ils trouvent Python, expliquent comment l'installer s'il manque, ajoutent `tzdata` sous Windows avec l'accord de la personne, puis lancent `serve`. Sur l'accueil vide, le bouton « Essayer avec des données fictives » lance la démo à part. Reste à faire : les essayer sur un vrai Mac et un vrai Windows ; plus tard, signer les lanceurs ou proposer une vraie application, pour éviter l'avertissement du premier lancement.
 - **Installation en une commande.** Un point d'entrée `rewind` installable, pour ne plus dépendre du dossier courant. Moins urgent depuis les lanceurs : il sert surtout à qui utilise un terminal.
 - **Installation avec un assistant.** `AGENTS.md`, à la racine, guide un LLM : repérage du système, démo, demandes d'export, ajout, analyses, sans jamais lui faire lire les exports. À tenir à jour quand une commande change.
 - **Auto-hébergement.** L'état des lieux et l'ordre des chantiers sont dans `HEBERGEMENT_1.1.0.md` : l'ordinateur personnel est couvert (Windows à corriger), le serveur passe aujourd'hui par un tunnel SSH.
@@ -169,4 +169,4 @@ Proposition : commencer par la note seule (un texte par jour, affiché dans Jour
 4. Une décision sur Google Maps : floutage par ville, ou exclu.
 5. Une décision sur les notes et humeurs (§ 7) : note seule, note et humeur, ou import d'une application dédiée.
 6. Un essai sur un vrai Windows des corrections de la PR #9 (fuseaux, encodage), simulées sous Linux jusqu'ici.
-7. Un essai des lanceurs sur un vrai Mac (`Rewind.command`, avertissement du premier lancement) et un vrai Windows (`Rewind.bat`, installation de `tzdata`), depuis le zip de la page Releases.
+7. Un essai des lanceurs sur un vrai Mac (`Rewind.command`, avertissement du premier lancement) et un vrai Windows (`Rewind-Windows.py` et `Rewind.bat`, installation de `tzdata`), depuis le zip de la page Releases.

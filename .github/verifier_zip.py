@@ -8,7 +8,7 @@ import zipfile
 
 PREFIXE = "Rewind/"
 EXECUTABLES = ["Rewind.command", "rewind.sh"]
-ATTENDUS = EXECUTABLES + ["Rewind.bat", "README.md", "AGENTS.md", "LICENSE", "rewind/__main__.py", "rewind/web/index.html",
+ATTENDUS = EXECUTABLES + ["Rewind.bat", "Rewind-Windows.py", "README.md", "AGENTS.md", "LICENSE", "rewind/__main__.py", "rewind/web/index.html",
                           "demo/config.json", "demo/generer.py"]
 # Données personnelles : rien de tout cela ne doit partir dans le zip
 INTERDITS = ("data/", "exports/", "demo/exports/", "config.json", "abonnements.json", "personnes.json", "top10_alias.json",
