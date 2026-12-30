@@ -1,4 +1,5 @@
 # Sur un tag v* (ex. v0.13.0) : tests, puis zip du dépôt publié sur la page Releases.
+# Sur une pull request : les mêmes tests et la même vérification du zip, sans rien publier.
 # Le zip est fait par `git archive` : lanceurs avec leurs droits d'exécution, Rewind.bat en CRLF (.gitattributes),
 # et jamais de données personnelles (elles ne sont pas dans git).
 name: Release
@@ -6,6 +7,7 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  pull_request:
 
 permissions:
   contents: read
@@ -15,20 +17,21 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python: ["3.9", "3.x"]       # la plus ancienne version prise en charge, et la plus récente
+        python: ["3.9", "3.15"]      # la plus ancienne version prise en charge, et la plus récente
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
+      # uv fournit aussi Python 3.9, que setup-python n'a plus pour les Ubuntu récents
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Python ${{ matrix.python }}
+        run: uv python install ${{ matrix.python }} && echo "PY=$(uv python find ${{ matrix.python }})" >> "$GITHUB_ENV"
       - name: Tests
-        run: python -m unittest discover -s tests
+        run: $PY -m unittest discover -s tests
       - name: Démo et contrôle de confidentialité
         run: |
-          python demo/generer.py
-          python -m rewind import --config demo/config.json
-          python -m rewind top10 demo/exports/top10/all-weeks-countries.tsv --pays FR,ES --config demo/config.json
-          python -m rewind check --config demo/config.json
+          $PY demo/generer.py
+          $PY -m rewind import --config demo/config.json
+          $PY -m rewind top10 demo/exports/top10/all-weeks-countries.tsv --pays FR,ES --config demo/config.json
+          $PY -m rewind check --config demo/config.json
 
   zip:
     needs: tests
@@ -37,12 +40,10 @@ jobs:
       contents: write                # créer la release
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.x"
       - name: Le tag correspond à la version du code
+        if: github.event_name == 'push'
         run: |
-          v=$(python -c "import rewind; print(rewind.__version__)")
+          v=$(python3 -c "import rewind; print(rewind.__version__)")
           if [ "v$v" != "$GITHUB_REF_NAME" ]; then
             echo "::error::Le tag $GITHUB_REF_NAME ne correspond pas à rewind/__init__.py ($v)."
             exit 1
@@ -51,8 +52,9 @@ jobs:
       - name: Zip
         run: git archive --format=zip --prefix=Rewind/ -o Rewind.zip HEAD
       - name: Vérifier le zip
-        run: python .github/verifier_zip.py Rewind.zip
+        run: python3 .github/verifier_zip.py Rewind.zip
       - name: Publier sur la page Releases
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
