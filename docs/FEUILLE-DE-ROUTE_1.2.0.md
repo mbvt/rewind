@@ -1,10 +1,10 @@
 # Rewind — feuille de route (1.2.0)
 
-État au 13 décembre 2026, version 0.10.0 (0.11.0 en revue). Ce document propose l'ordre des prochains chantiers. Aucune date n'est promise : l'ordre peut changer selon les exports réellement reçus.
+État au 13 décembre 2026, version 0.10.0 (0.11.0 en revue) ; tableau du § 2 mis à jour le 30 décembre 2026 (0.13.0). Ce document propose l'ordre des prochains chantiers. Aucune date n'est promise : l'ordre peut changer selon les exports réellement reçus.
 
 Ajouts du 17 décembre 2026 (1.1.0) : l'auto-hébergement (§ 6, détail dans `HEBERGEMENT_1.1.0.md`) et l'idée des notes et humeurs (§ 7, à revoir).
 
-Ajouts du 29 décembre 2026 (1.2.0) : la prise en main sans terminal (§ 2 et § 6) : lanceurs à double-cliquer, bouton « Essayer avec des données fictives », zip publié sur la page Releases.
+Ajouts du 30 décembre 2026 (1.2.0) : la prise en main sans terminal (§ 2 et § 6) : lanceurs à double-cliquer, bouton « Essayer avec des données fictives », zip publié sur la page Releases.
 
 Les faits sur les formats viennent de pages d'aide officielles et de lecteurs open source, relevés le 12 décembre 2026. Tout ce qui est marqué **à confirmer** doit être vérifié sur un vrai fichier avant d'écrire le lecteur.
 
@@ -29,13 +29,13 @@ Chaque ajout suit la procédure du § 5 de `FORMATS_1.3.0.md` : détection, lect
 |---|---|---|
 | 0.11.0 | Amazon : Prime Video et commandes | livré (PR #2) |
 | 0.12.0 | **Profils et personnes** : filtrer par profil, dire « ce n'est pas moi », choisir qui paie un abonnement | livré (PR #4 et #5), voir § 3 |
-| 0.13.0 | Plusieurs sources d'argent + **Revolut** | à faire, demande un vrai relevé pour confirmer deux points |
-| 0.14.0 | **PayPal** | à faire |
-| 0.15.0 | Import bancaire générique (CSV à colonnes choisies, OFX, QIF) | à faire |
-| 0.16.0 | Apple Music, Strava | à faire |
-| 0.17.0 | Suivi des demandes et rappel de fraîcheur | à faire |
+| 0.13.0 | **Prise en main sans terminal** : lanceurs à double-cliquer (Windows, macOS, Linux), bouton « Essayer avec des données fictives », zip sur la page Releases | livré (PR #1 du dépôt public), voir § 6 ; à essayer sur un vrai Mac et un vrai Windows |
+| 0.14.0 | Plusieurs sources d'argent + **Revolut** | à faire, demande un vrai relevé pour confirmer deux points |
+| 0.15.0 | **PayPal** | à faire |
+| 0.16.0 | Import bancaire générique (CSV à colonnes choisies, OFX, QIF) | à faire |
+| 0.17.0 | Apple Music, Strava | à faire |
+| 0.18.0 | Suivi des demandes et rappel de fraîcheur | à faire |
 | avant 1.0.0 | **Auto-hébergement, priorité 1** : contrôle d'hôte sur les lectures, Windows (fuseaux, encodage) | fait (PR #9), voir `HEBERGEMENT_1.1.0.md` |
-| avant 1.0.0 | **Prise en main sans terminal** : lanceurs à double-cliquer (Windows, macOS, Linux), bouton « Essayer avec des données fictives », zip sur la page Releases | fait, voir § 6 ; à essayer sur un vrai Mac et un vrai Windows |
 | 1.0.0 | Guide de contribution, commande `rewind` installable, dossier de données séparé | à faire (licence MIT : faite) |
 | plus tard | Deezer, Disney+, Letterboxd, Instagram, Google Maps | en attente d'un vrai export ou d'un besoin |
 | à revoir | **Notes et humeurs** sur les journées | idée, voir § 7 |
@@ -70,7 +70,7 @@ Un compte Netflix ou Spotify est souvent partagé. Avant la 0.12.0, `netflix_pro
 
 ## 4. L'argent au-delà de Bankin'
 
-### 4.1 Préalable : plusieurs sources d'argent (0.13.0)
+### 4.1 Préalable : plusieurs sources d'argent (0.14.0)
 
 Aujourd'hui, Bankin' est « la seule source des dépenses ». Ajouter Revolut ou PayPal casse cette hypothèse, pour deux raisons :
 
@@ -79,7 +79,7 @@ Aujourd'hui, Bankin' est « la seule source des dépenses ». Ajouter Revolut ou
 
 À décider avant de coder : une source directe remplace-t-elle l'agrégateur sur sa période, ou les deux sont-elles rapprochées ligne à ligne ? Recommandation : rapprocher ligne à ligne, comme pour Bankin', parce que rien n'est alors écarté sans trace.
 
-### 4.2 Revolut (0.13.0)
+### 4.2 Revolut (0.14.0)
 
 - **Obtenir** : dans l'appli ou sur le web, ouvrir le compte d'une devise › Relevé › format Excel › choisir les dates › Générer. Le fichier arrive tout de suite. L'option « Excel » livre en fait un CSV.
 - **Colonnes** : `Type, Product, Started Date, Completed Date, Description, Amount, Fee, Currency, State, Balance`. Dates au format `AAAA-MM-JJ HH:MM:SS`.
@@ -92,7 +92,7 @@ Aujourd'hui, Bankin' est « la seule source des dépenses ». Ajouter Revolut ou
 - **À confirmer sur un vrai relevé** : le fuseau des horodatages (UTC ou heure locale), les en-têtes quand l'appli est en français, la façon dont les coffres apparaissent, les autres valeurs de `Type` et `State`.
 - **Autre voie** : la demande d'accès RGPD (Profil › Compte › Documents, ou dpo@revolut.com), délai légal d'un mois. Le relevé suffit pour Rewind.
 
-### 4.3 PayPal (0.14.0)
+### 4.3 PayPal (0.15.0)
 
 - **Obtenir** : sur le web, Activité › icône de téléchargement › Personnalisé. CSV, 12 mois au maximum par rapport, 7 ans d'historique : il faut donc plusieurs fichiers.
 - **Colonnes utiles** : `Date, Time, TimeZone, Name, Type, Status, Currency, Gross, Fee, Net, Transaction ID, Reference Txn ID, Balance Impact`.
@@ -100,7 +100,7 @@ Aujourd'hui, Bankin' est « la seule source des dépenses ». Ajouter Revolut ou
 - **Règles de lecture** : `Transaction ID` comme clé stable ; lignes `Memo` et en attente écartées ; une conversion de devise produit plusieurs lignes à regrouper ; les noms de marchands restent dans la table privée, comme les libellés bancaires.
 - **À confirmer** : les en-têtes en français (prévoir une table d'équivalences), le format de date et la virgule décimale.
 
-### 4.4 Import bancaire générique (0.15.0)
+### 4.4 Import bancaire générique (0.16.0)
 
 - **Pourquoi** : BoursoBank exporte en CSV, QIF et OFX ; BNP Paribas en CSV, OFX et QIF ; N26 en CSV depuis le web. Un lecteur par banque ne tiendrait pas dans le temps.
 - **Quoi** : OFX et QIF lus directement ; pour un CSV inconnu, l'écran « Ajouter » demande quelles colonnes sont la date, le libellé et le montant, et garde ce choix pour la prochaine fois.
@@ -127,7 +127,7 @@ Aujourd'hui, Bankin' est « la seule source des dépenses ». Ajouter Revolut ou
 
 ## 6. Faciliter l'adoption
 
-- **Suivi des demandes** (0.17.0). Noter pour chaque service la date de la demande ; Rewind affiche l'échéance légale d'un mois et le délai réellement constaté. Tout reste local, dans un fichier personnel jamais versionné.
+- **Suivi des demandes** (0.18.0). Noter pour chaque service la date de la demande ; Rewind affiche l'échéance légale d'un mois et le délai réellement constaté. Tout reste local, dans un fichier personnel jamais versionné.
 - **Rappel de fraîcheur.** « Ton export Spotify date de huit mois » sur la carte du service, avec le lien pour redemander. Utile surtout pour les banques à historique court.
 - **Kit contributeur** (1.0.0). Un guide pas à pas à partir du § 5 de `FORMATS`, un générateur de faux export par fournisseur dans `demo/`, et les trois tests imposés : import, réimport sans doublon, recouvrement par un export plus récent.
 - **Licence.** MIT, choisie avant de rendre le dépôt public (fichier `LICENSE`).

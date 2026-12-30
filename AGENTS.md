@@ -60,7 +60,7 @@ Demande où la personne veut ranger Rewind. Ce dossier contiendra aussi ses donn
 git clone https://github.com/mbvt/rewind && cd rewind
 ```
 
-Sans git : télécharger `Rewind-v….zip` sur la page Releases (https://github.com/mbvt/rewind/releases/latest) et l'extraire. Ce zip contient les lanceurs à double-cliquer avec leurs droits d'exécution (voir l'étape 3). Rien d'autre à installer : pas de `pip install`, pas de `npm`.
+Sans git : télécharger https://github.com/mbvt/rewind/releases/latest/download/Rewind.zip (la dernière version publiée sur la page Releases) et l'extraire. Le pas-à-pas par système, à suivre avec la personne, est dans la section « Installer Rewind » du README. Ce zip contient les lanceurs à double-cliquer avec leurs droits d'exécution (voir l'étape 3). Rien d'autre à installer : pas de `pip install`, pas de `npm`.
 
 ## Étape 2 : vérifier, puis montrer la démo
 
