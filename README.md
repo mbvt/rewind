@@ -1,5 +1,7 @@
 # Rewind
 
+[English documentation](README.en.md)
+
 Une frise personnelle, **100 % locale**, construite à partir des exports de données que les services doivent vous fournir (RGPD) : Spotify, Netflix, YouTube, TikTok, Uber, Amazon (Prime Video et commandes), Bankin'.
 
 Chaque service fait son « Wrapped » ou son « Rewind » dans son coin, et aucun ne parle aux autres. Rewind les remet sur une seule ligne de temps : ce que vous écoutiez, regardiez, où vous alliez, et comment ça se croise jour après jour.
