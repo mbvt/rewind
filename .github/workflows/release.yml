@@ -1,5 +1,6 @@
 # Sur un tag v* (ex. v0.13.0) : tests, puis zip du dépôt publié sur la page Releases.
 # Sur une pull request : les mêmes tests et la même vérification du zip, sans rien publier.
+# Lancement manuel depuis main : demander explicitement la version, vérifier puis créer le tag et la release.
 # Le zip est fait par `git archive` : lanceurs avec leurs droits d'exécution, Rewind.bat en CRLF (.gitattributes),
 # et jamais de données personnelles (elles ne sont pas dans git).
 name: Release
@@ -8,6 +9,12 @@ on:
   push:
     tags: ["v*"]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version, including v (e.g. v0.14.0)'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -41,23 +48,51 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Le tag correspond à la version du code
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
         run: |
           v=$(python3 -c "import rewind; print(rewind.__version__)")
-          if [ "v$v" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Le tag $GITHUB_REF_NAME ne correspond pas à rewind/__init__.py ($v)."
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+              echo "::error::Manual release must run from main."
+              exit 1
+            fi
+            tag="$REQUESTED_VERSION"
+          else
+            tag="$GITHUB_REF_NAME"
+          fi
+          if [ "v$v" != "$tag" ]; then
+            echo "::error::Release tag must match rewind/__init__.py ($v)."
             exit 1
           fi
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
       # Nom fixe : le README pointe vers releases/latest/download/Rewind.zip, qui donne toujours la dernière version
       - name: Zip
         run: git archive --format=zip --prefix=Rewind/ -o Rewind.zip HEAD
       - name: Vérifier le zip
         run: python3 .github/verifier_zip.py Rewind.zip
       - name: Publier sur la page Releases
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" Rewind.zip \
-            --title "Rewind $GITHUB_REF_NAME" --generate-notes \
-            --notes "Téléchargez **Rewind.zip** ci-dessous (pas « Source code »), extrayez-le, puis suivez le [guide d’installation pour votre système](https://github.com/mbvt/rewind#installer-rewind)."
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "::error::Release already exists; refusing to overwrite it."
+            exit 1
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            # An existing tag could point to a different commit; never reuse it.
+            rc=0
+            git ls-remote --exit-code --tags origin "refs/tags/$RELEASE_TAG" >/dev/null || rc=$?
+            if [ "$rc" -ne 2 ]; then
+              echo "::error::Tag already exists or could not be checked."
+              exit 1
+            fi
+            target=(--target "$GITHUB_SHA")
+          else
+            target=(--verify-tag)
+          fi
+          gh release create "$RELEASE_TAG" Rewind.zip \
+            "${target[@]}" --title "Rewind $RELEASE_TAG" --generate-notes \
+            --notes "Téléchargez **Rewind.zip**, extrayez-le et suivez le [guide FR](https://github.com/mbvt/rewind#installer-rewind). Download **Rewind.zip**, extract it and follow the [English installation guide](https://github.com/mbvt/rewind/blob/main/README.en.md#install-rewind)."

@@ -79,7 +79,7 @@ This is the latest published version. See [Releases](https://github.com/mbvt/rew
 
 ## Interface language
 
-The published ZIP currently uses French. An English interface is being developed. The bilingual version will let you switch between **FR / EN** without changing imported data, titles, artists, transaction descriptions or personal labels.
+Starting with Rewind 0.14.0, choose **FR / EN** in the header. Rewind remembers the choice in the browser; it translates interface text and generated explanations locally, without changing your exports, database, time zone, titles, artists, transaction descriptions or personal labels. Versions before 0.14.0 do not include the selector.
 
 ## Principles
 
@@ -93,7 +93,7 @@ The published ZIP currently uses French. An English interface is being developed
 Rewind deliberately avoids displaying the amounts you spend in the timeline. Its reference is not your current bank balance or gross income, but the **monthly margin available after fixed expenses**.
 
 - **100%** represents the month's income minus fixed expenses (rent, subscriptions and other configured fixed costs), and minus an optional savings buffer if one is configured.
-- Each variable expense is expressed as a **share of this available margin**. If 18% has been used, 82% remains in theory. This is not a bank balance.
+- Each variable expense is expressed as a **share of this available margin**. If 18% has been used, 82% remains in theory. This is not a bank balance. The Day view explicitly shows the remaining share of the margin at that date, or the percentage by which variable spending has exceeded it.
 - Cumulative spending can be compared with the median at the same point in other comparable months, even when income and fixed expenses vary.
 
 If the margin is unknown or not positive, Rewind does not invent a percentage. Monetary amounts are used for local calculations only; their display is limited to the explicit Subscriptions option.

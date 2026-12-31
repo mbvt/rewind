@@ -2,12 +2,14 @@
 baisse, pause, reprise, arrêt) détectées automatiquement. Aucun montant ici."""
 from __future__ import annotations
 
+from .i18n import tr, is_en
+
 import datetime as dt
 import math
 import statistics
 from collections import Counter, defaultdict
 
-from .insights import MOIS, dur, pl
+from .insights import MOIS, MOIS_EN, dur, pl, fr_date
 
 # source → (libellé, unité principale, comment lire la valeur d'un jour)
 ENT = {
@@ -32,17 +34,17 @@ def monday(d):
 
 
 def fr_month(d):
-    return f"{MOIS[d.month - 1]} {d.year}"
+    return f"{tr(MOIS, MOIS_EN)[d.month - 1]} {d.year}"
 
 
 def qty(v, r):
     """« 4 h 30 d'écoute », « 12 vidéos »."""
-    return f"{fmt(v, r['unit'])} " + ("d'écoute" if r["unit"] == "h" else r["unit_label"])
+    return f"{fmt(v, r['unit'])} " + (tr("d'écoute", "of listening") if r["unit"] == "h" else r["unit_label"])
 
 
 def from_month(d):
     m = fr_month(d)
-    return ("d'" if m[0] in "aeiouéèh" else "de ") + m
+    return tr(("d'" if m[0] in "aeiouéèh" else "de ") + m, m)
 
 
 def fmt(v, unit):
@@ -50,7 +52,7 @@ def fmt(v, unit):
         return "–"
     if unit == "h":
         return dur(v * 60) if v < 10 else f"{round(v)} h"
-    return str(round(v)) if v >= 10 or v == int(v) else f"{v:.1f}".replace(".", ",")
+    return str(round(v)) if v >= 10 or v == int(v) else tr(f"{v:.1f}".replace(".", ","), f"{v:.1f}")
 
 
 STABLE = 0.2        # variation de moins de 20 % entre deux fenêtres : « stable »
@@ -65,7 +67,7 @@ def compare(a, b, seuil=STABLE):
     if abs(ch) < seuil:
         return {"kind": "stable", "ch": ch, "text": "Stable"}
     return {"kind": "hausse" if ch > 0 else "baisse", "ch": ch,
-            "text": f"{'En hausse' if ch > 0 else 'En baisse'} de {round(abs(ch) * 100)} %"}
+            "text": tr(f"{'En hausse' if ch > 0 else 'En baisse'} de {round(abs(ch) * 100)} %", f"{'Up' if ch > 0 else 'Down'} {round(abs(ch) * 100)}%")}
 
 
 class Usage:
@@ -84,8 +86,9 @@ class Usage:
 
     # ------------------------------------------------------------ séries
     def series(self, src):
-        if src in self.cache:
-            return self.cache[src]
+        key = (src, is_en())
+        if key in self.cache:
+            return self.cache[key]
         cfg, iv = ENT[src], self._cov(src)
         if not iv:
             return None
@@ -117,14 +120,14 @@ class Usage:
         for i, x in enumerate(weeks):        # moyenne glissante centrée, sans franchir les trous de couverture
             win = [v for v in vals[max(0, i - SMOOTH // 2): i + SMOOTH // 2 + 1] if v is not None]
             x["s"] = round(sum(win) / len(win), 2) if win and x["v"] is not None else None
-        res = {"src": src, "label": cfg["label"], "what": cfg["what"], "unit": cfg["unit"], "unit_label": cfg["unit_label"],
+        res = {"src": src, "label": cfg["label"], "what": tr(cfg["what"], {"spotify":"Music & podcasts","netflix":"TV series & films","prime":"TV series & films","tiktok":"Short videos","youtube":"Videos"}[src]), "unit": cfg["unit"], "unit_label": tr(cfg["unit_label"], {"spotify":"listening hours","netflix":"plays","prime":"plays","tiktok":"videos","youtube":"videos"}[src]),
                "uncertain": uncertain, "first_cov": first.isoformat(), "last_cov": last.isoformat(),
                "first": act_days[0] if act_days else None, "last": act_days[-1] if act_days else None,
                "active_days": len(act_days), "weeks": weeks,
                "coverage": [{"start": s.isoformat(), "end": e.isoformat(), "certainty": c} for s, e, c in iv]}
         res["events"] = self._events(res, iv)
         res["status"] = self._status(res, iv)
-        self.cache[src] = res
+        self.cache[key] = res
         return res
 
     # ------------------------------------------------------------ phases
@@ -132,14 +135,14 @@ class Usage:
         ev, weeks, unit = [], r["weeks"], r["unit"]
         if not r["first"]:
             return ev
-        ev.append({"kind": "debut", "date": r["first"], "title": "Premières traces",
-                   "text": f"Première activité enregistrée le {self._fd(r['first'])}."})
+        ev.append({"kind": "debut", "date": r["first"], "title": tr("Premières traces", "First traces"),
+                   "text": tr(f"Première activité enregistrée le {self._fd(r['first'])}.", f"First recorded activity on {self._fd(r['first'])}.")})
         # pic : semaine lissée la plus haute
         sm = [(x["s"], x) for x in weeks if x["s"] is not None]
         if sm:
             top = max(sm, key=lambda t: t[0])[1]
-            ev.append({"kind": "pic", "date": top["best"] or top["w"], "week": top["w"], "title": "Au plus haut",
-                       "text": f"Autour de la semaine du {self._fd(top['w'])} : {qty(top['s'], r)} par semaine en moyenne."})
+            ev.append({"kind": "pic", "date": top["best"] or top["w"], "week": top["w"], "title": tr("Au plus haut", "At its peak"),
+                       "text": tr(f"Autour de la semaine du {self._fd(top['w'])} : {qty(top['s'], r)} par semaine en moyenne.", f"Around the week of {self._fd(top['w'])}: {qty(top['s'], r)} per week on average.")})
         if not r["uncertain"]:
             # pauses : semaines couvertes à zéro, encadrées d'activité
             run = []
@@ -149,8 +152,8 @@ class Usage:
                     continue
                 # une pause ne compte que si l'activité reprend vraiment (une zone non couverte n'est pas une reprise)
                 if len(run) >= PAUSE_WEEKS and x["w"] and x["v"] and run[0]["w"] > r["first"]:
-                    ev.append({"kind": "pause", "date": run[0]["w"], "end": x["w"], "title": f"Pause de {len(run)} semaines",
-                               "text": f"Rien du {self._fd(run[0]['w'])} au {self._fd(x['w'])}, puis reprise."})
+                    ev.append({"kind": "pause", "date": run[0]["w"], "end": x["w"], "title": tr(f"Pause de {len(run)} semaines", f"Pause of {len(run)} weeks"),
+                               "text": tr(f"Rien du {self._fd(run[0]['w'])} au {self._fd(x['w'])}, puis reprise.", f"No activity from {self._fd(run[0]['w'])} to {self._fd(x['w'])}, then resumed.")})
                 run = []
         # ruptures : moyenne des 13 semaines suivantes vs 13 précédentes
         rup = []
@@ -178,43 +181,43 @@ class Usage:
             w = weeks[i]["w"]
             up = ch > 0
             ev.append({"kind": "hausse" if up else "baisse", "date": w, "week": w,
-                       "title": ("Forte hausse" if up else "Forte baisse") + f" ({'+' if up else '−'}{round(abs(ch) * 100)} %)",
-                       "text": f"De {fmt(ma, unit)} à {qty(mb, r)} par semaine en moyenne, à partir {from_month(dt.date.fromisoformat(w))}."})
+                       "title": (tr("Forte hausse", "Sharp increase") if up else tr("Forte baisse", "Sharp decline")) + f" ({'+' if up else '−'}{round(abs(ch) * 100)} %)",
+                       "text": tr(f"De {fmt(ma, unit)} à {qty(mb, r)} par semaine en moyenne, à partir {from_month(dt.date.fromisoformat(w))}.", f"From {fmt(ma, unit)} to {qty(mb, r)} per week on average, starting {from_month(dt.date.fromisoformat(w))}.")})
         # arrêt ou fin des données
         last, end = dt.date.fromisoformat(r["last"]), dt.date.fromisoformat(r["last_cov"])
         if not r["uncertain"] and (end - last).days >= STOP_DAYS:
-            ev.append({"kind": "arret", "date": r["last"], "title": "Arrêt",
-                       "text": f"Plus rien depuis le {self._fd(r['last'])}, alors que les données continuent jusqu'au {self._fd(r['last_cov'])}."})
+            ev.append({"kind": "arret", "date": r["last"], "title": tr("Arrêt", "Stopped"),
+                       "text": tr(f"Plus rien depuis le {self._fd(r['last'])}, alors que les données continuent jusqu'au {self._fd(r['last_cov'])}.", f"No activity since {self._fd(r['last'])}, although data continues through {self._fd(r['last_cov'])}.")})
         else:
-            ev.append({"kind": "fin", "date": r["last_cov"], "title": "Fin des données",
-                       "text": f"L'export s'arrête le {self._fd(r['last_cov'])} : la suite n'est pas connue."})
+            ev.append({"kind": "fin", "date": r["last_cov"], "title": tr("Fin des données", "End of data"),
+                       "text": tr(f"L'export s'arrête le {self._fd(r['last_cov'])} : la suite n'est pas connue.", f"The export ends on {self._fd(r['last_cov'])}: later activity is unknown.")})
         ev.sort(key=lambda e: e["date"])
         return ev
 
     def _status(self, r, iv):
         weeks = [x for x in r["weeks"] if x["v"] is not None]
         if not r["first"]:
-            return {"kind": "vide", "text": "Aucune activité dans les exports."}
+            return {"kind": "vide", "text": tr("Aucune activité dans les exports.", "No activity in the exports.")}
         if r["uncertain"]:
-            return {"kind": "incertain", "text": "Historique clairsemé : tendance non calculée"}
+            return {"kind": "incertain", "text": tr("Historique clairsemé : tendance non calculée", "Sparse history: no trend calculated")}
         if any(e["kind"] == "arret" for e in r["events"]):
-            return {"kind": "arret", "text": f"Arrêté depuis {fr_month(dt.date.fromisoformat(r['last']))}"}
+            return {"kind": "arret", "text": tr(f"Arrêté depuis {fr_month(dt.date.fromisoformat(r['last']))}", f"Stopped since {fr_month(dt.date.fromisoformat(r['last']))}")}
         last13 = [x["v"] for x in weeks[-13:]]
         prev13 = [x["v"] for x in weeks[-26:-13]]
         if len(last13) < 6 or len(prev13) < 6:
-            return {"kind": "court", "text": "Historique trop court pour une tendance"}
+            return {"kind": "court", "text": tr("Historique trop court pour une tendance", "History too short to establish a trend")}
         a, b = statistics.mean(prev13), statistics.mean(last13)
         end = fr_month(dt.date.fromisoformat(r["last_cov"]))
         t = compare(a, b)
         if t["kind"] is None:
-            return {"kind": "hausse", "text": f"Reprise sur les 3 derniers mois connus (jusqu'à {end})"}
-        return {"kind": t["kind"], "text": f"{t['text']} sur les 3 derniers mois connus (jusqu'à {end})",
+            return {"kind": "hausse", "text": tr(f"Reprise sur les 3 derniers mois connus (jusqu'à {end})", f"Resumed in the last three known months (through {end})")}
+        return {"kind": t["kind"], "text": tr(f"{t['text']} sur les 3 derniers mois connus (jusqu'à {end})", f"{t['text']} over the last three known months (through {end})"),
                 "now": round(b, 2), "before": round(a, 2)}
 
     @staticmethod
     def _fd(d):
         x = dt.date.fromisoformat(d)
-        return f"{'1er' if x.day == 1 else x.day} {MOIS[x.month - 1]} {x.year}"
+        return fr_date(d, lang=tr("fr", "en"))
 
     # ------------------------------------------------------------ API
     def overview(self):
@@ -262,7 +265,7 @@ class Usage:
                 continue
             out.append({"year": y, "per_week": round(b["v"] / b["cov_weeks"], 2), "count": b["n"], "days": b["days"],
                         "cov_weeks": b["cov_weeks"], "top": [t for t, _ in b["top"].most_common(3)],
-                        "count_label": cfg["count_label"]})
+                        "count_label": tr(cfg["count_label"], {"spotify":"tracks","netflix":"plays","prime":"plays","tiktok":"videos","youtube":"videos"}[src])})
         return out
 
     def _hours(self, src):

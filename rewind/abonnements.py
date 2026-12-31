@@ -39,6 +39,7 @@ from pathlib import Path
 from .top10 import PAYS, norm, parse_view
 from .usage import compare
 from .util import days_in_month
+from .i18n import tr, is_en
 
 GRILLE = Path(__file__).resolve().parent / "tarifs_abonnements.json"
 MOYENS = {"carte": "Carte ou prélèvement", "paypal": "PayPal", "autre": "Autre intermédiaire"}
@@ -47,6 +48,53 @@ INTERMEDIAIRES = ["PAYPAL", "APPLE.COM", "ITUNES", "GOOGLE PLAY"]
 EXCLUS = {"transfer_internal", "refund", "income", "income_maybe", "excluded"}   # classement d'engine.py
 SEUIL_TENDANCE = 0.05            # un prix bouge peu : 5 % entre deux fenêtres suffit pour parler de hausse
 _lock = threading.Lock()
+
+_EN_MOYENS = {"carte": "Card or direct debit", "paypal": "PayPal", "autre": "Other intermediary"}
+_EN_COUNTRIES = {"ES": "Spain", "BE": "Belgium", "CH": "Switzerland", "IT": "Italy", "DE": "Germany",
+                 "GB": "United Kingdom", "IE": "Ireland", "NL": "Netherlands", "US": "United States",
+                 "MA": "Morocco", "MX": "Mexico", "AR": "Argentina", "BR": "Brazil", "JP": "Japan"}
+_EN_OPTIONS = {"membre_supplementaire": "Extra member (ad-free)",
+               "membre_supplementaire_avec_pub": "Extra member (with ads)", "sans_publicite": "Ad-free"}
+_EN_PLANS = {"Famille": "Family", "Étudiant": "Student", "Étudiants": "Student", "Individuel": "Individual",
+             "Premium Personnel": "Premium Individual", "Argent": "Silver", "Or": "Gold",
+             "Argent (offert avec Amazon Prime)": "Silver (included with Amazon Prime)",
+             "Standard avec pub": "Standard with ads", "Essentiel": "Basic", "Annuel": "Annual", "Mensuel": "Monthly",
+             "Amazon Prime (annuel)": "Amazon Prime (annual)", "Amazon Prime (mensuel)": "Amazon Prime (monthly)"}
+_EN_FIELDS = {"nom": "name", "formule": "plan", "pays": "country", "montant": "amount", "devise": "currency",
+              "échéance": "billing date"}
+# These are checked reference-price notes, not notes or labels entered by the user.
+_EN_TARIFF_NOTES = {
+    "Ancien prix, remplacé le 01/02/2021 ; date de début inconnue : non utilisé pour générer des périodes.": "Previous price replaced on 1 February 2021; start date unknown: not used to generate periods.",
+    "Attesté le 11/06/2025 ; date du passage de 6,99 à 7,99 € inconnue (probablement août 2023, non confirmé).": "Verified on 11 June 2025; the date of the increase from €6.99 to €7.99 is unknown (probably August 2023, unconfirmed).",
+    "Deliveroo Plus Argent est offert aux membres Amazon Prime (attesté le 11/06/2024 ; offre annoncée pour 12 mois : https://corporate.deliveroo.co.uk/media/deliveroo-plus-partners-amazon-prime-france). Ensuite, passer à la formule Argent.": "Deliveroo Plus Silver is included for Amazon Prime members (verified on 11 June 2024; offer announced for 12 months: https://corporate.deliveroo.co.uk/media/deliveroo-plus-partners-amazon-prime-france). Then switch to the Silver plan.",
+    "Déjà à 5,99 € avant cette date (début réel inconnu) ; toujours affiché au relevé.": "Already €5.99 before this date (actual start unknown); still displayed when recorded.",
+    "En vigueur au moins depuis cette date (date réelle de début, antérieure, inconnue).": "In effect since at least this date (actual earlier start unknown).",
+    "En vigueur au moins depuis cette date (début réel inconnu).": "In effect since at least this date (actual start unknown).",
+    "En vigueur au moins depuis cette date (début réel, antérieur, inconnu).": "In effect since at least this date (actual earlier start unknown).",
+    "Facturé une fois par an. Prix affiché au relevé ; date de lancement de la formule annuelle inconnue (date = date du relevé) : saisir le montant pour les années précédentes.": "Billed yearly. Price observed when recorded; annual-plan launch date unknown (date = recording date): enter the amount for earlier years.",
+    "Nouveaux abonnés : date de l'article (jour exact non précisé). Les abonnés existants gardent leur tarif « pendant 1 an » : date « existants » approximative.": "New subscribers: article date (exact day unspecified). Existing subscribers keep their price for one year; existing-subscriber date is approximate.",
+    "Prix affiché au relevé ; date de lancement de l'offre étudiante inconnue (date = date du relevé).": "Price observed when recorded; student-plan launch date unknown (date = recording date).",
+    "Prix attesté le 11/06/2024 par Deliveroo (« l'abonnement reste au même prix ») ; date de lancement inconnue. Un autre prix circule fin 2026 sans source officielle : à vérifier sur deliveroo.fr/plus.": "Price confirmed by Deliveroo on 11 June 2024 (the subscription price remained the same); launch date unknown. A different price appeared in late 2026 without an official source: check deliveroo.fr/plus.",
+    "Prix attesté le 11/06/2024 par Deliveroo ; date de lancement de la formule inconnue. Souvent offerte (Amazon Prime, cartes bancaires) : saisir alors un montant de 0.": "Price confirmed by Deliveroo on 11 June 2024; plan launch date unknown. Often included at no cost (Amazon Prime, bank cards): enter zero in that case.",
+    "Prix de lancement déduit de l'article de 2015 (« passe de 8,99 à 9,99 ») ; l'article du lancement cite 9,99 € pour l'offre 2 écrans HD. Les sources se contredisent.": "Launch price inferred from the 2015 article (increase from €8.99 to €9.99); the launch article quotes €9.99 for the two-screen HD plan. Sources conflict.",
+    "Prix officiel au relevé (sans pub). Date du passage de 5,99 à 6,99 € inconnue : attesté au plus tard le 18/04/2025.": "Official price when recorded (ad-free). Date of the rise from €5.99 to €6.99 unknown: verified no later than 18 April 2025.",
+    "Prix officiel au relevé ; ni prix ni date de lancement trouvés : la date est celle du relevé.": "Official price when recorded; launch price and date not found: date is the recording date.",
+    "Variante avec pub, prix officiel au relevé ; date d'apparition inconnue (attestée au plus tard le 18/04/2025).": "Ad-supported variant, official price when recorded; introduction date unknown (verified no later than 18 April 2025).",
+}
+
+
+def _field(champ):
+    return _EN_FIELDS.get(champ, champ) if is_en() else champ
+
+
+def _plan_label(grille, service, pays, formule):
+    # A configured non-catalogue plan is user data; leave it verbatim.
+    return _EN_PLANS.get(formule, formule) if is_en() and (service, pays, formule) in grille.by else formule
+
+
+def _moyens():
+    return _EN_MOYENS if is_en() else MOYENS
+
 
 
 # ------------------------------------------------------------------ réglages et fichier personnel
@@ -100,9 +148,8 @@ def afficher_montants(cfg, user=None) -> bool:
 
 
 def pays_nom(code, grille=None):
-    if grille and code in grille.pays:
-        return grille.pays[code].get("nom", code)
-    return PAYS.get(code, code)
+    name = grille.pays[code].get("nom", code) if grille and code in grille.pays else PAYS.get(code, code)
+    return _EN_COUNTRIES.get(code, name) if is_en() and name == PAYS.get(code, code) else name
 
 
 def D(s):
@@ -165,31 +212,35 @@ class Grille:
         """Prix d'une échéance. → {"montant", "devise", "a_verifier", "notes", "du"} ou {"montant": None, "raison"}."""
         date = date.isoformat() if isinstance(date, dt.date) else date
         if not any(s == service and p == pays for (s, p, _) in self.by):
-            return {"montant": None, "raison": f"pas de tarif indicatif pour le pays « {pays_nom(pays, self)} » ({self.nom(service)}) : "
-                                               "saisis le montant à la main"}
+            return {"montant": None, "raison": tr(f"pas de tarif indicatif pour le pays « {pays_nom(pays, self)} » ({self.nom(service)}) : "
+                                               "saisis le montant à la main",
+                                               f"no reference price for {pays_nom(pays, self)} ({self.nom(service)}): enter the amount manually")}
         lst = self.by.get((service, pays, formule))
         if not lst:
-            return {"montant": None, "raison": f"pas de tarif indicatif pour la formule « {formule} » ({pays_nom(pays, self)}) : "
-                                               "saisis le montant à la main"}
+            return {"montant": None, "raison": tr(f"pas de tarif indicatif pour la formule « {formule} » ({pays_nom(pays, self)}) : "
+                                               "saisis le montant à la main",
+                                               f"no reference price for plan “{formule}” ({pays_nom(pays, self)}): enter the amount manually")}
         ok = [t for t in lst if self.effet(t, debut) <= date]
         if not ok:
-            return {"montant": None, "raison": f"pas de tarif indicatif avant le {lst[0]['du']} pour « {formule} » : "
-                                               "saisis le montant à la main"}
+            return {"montant": None, "raison": tr(f"pas de tarif indicatif avant le {lst[0]['du']} pour « {formule} » : "
+                                               "saisis le montant à la main",
+                                               f"no reference price before {lst[0]['du']} for “{_plan_label(self, service, pays, formule)}”: enter the amount manually")}
         t = max(ok, key=lambda t: (self.effet(t, debut), t["du"]))
         montant, verif, notes = t["prix_mensuel"], t.get("statut") == "a_verifier", []
         if verif:
-            notes.append(t.get("note") or "tarif à vérifier")
+            note = t.get("note")
+            notes.append((_EN_TARIFF_NOTES.get(note, note) if is_en() else note) or tr("tarif à vérifier", "price needs verification"))
         for o in options or []:
             ol = [x for x in self.opts.get((service, pays, o), []) if self.effet(x, debut) <= date]
             if not ol:
-                return {"montant": None, "raison": f"option « {self.options_noms.get(o, o)} » : pas de tarif indicatif à cette date"}
+                return {"montant": None, "raison": tr(f"option « {self.options_noms.get(o, o)} » : pas de tarif indicatif à cette date", f"option “{_EN_OPTIONS.get(o, self.options_noms.get(o, o))}”: no reference price on this date")}
             x = max(ol, key=lambda x: (self.effet(x, debut), x["du"]))
             montant += x["prix_mensuel"]
             verif = verif or x.get("statut") == "a_verifier"
         fin = self.fins.get((service, pays, formule))
         if fin and fin["fin"] <= date:
             verif = True
-            notes.append(f"formule retirée (au plus tard le {fin['fin']}) : dernier tarif relevé, à vérifier")
+            notes.append(tr(f"formule retirée (au plus tard le {fin['fin']}) : dernier tarif relevé, à vérifier", f"plan discontinued (by {fin['fin']} at the latest): last observed price, needs verification"))
         return {"montant": round(montant, 2), "devise": t.get("devise") or self.devise(pays), "a_verifier": verif,
                 "notes": notes, "du": t["du"]}
 
@@ -214,14 +265,14 @@ ISO = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 def _date(x, champ, obligatoire=False):
     if x in (None, ""):
         if obligatoire:
-            raise ValueError(f"{champ} : date obligatoire")
+            raise ValueError(tr(f"{champ} : date obligatoire", f"{_field(champ)}: date is required"))
         return None
     if not isinstance(x, str) or not ISO.match(x):
-        raise ValueError(f"{champ} : date AAAA-MM-JJ attendue")
+        raise ValueError(tr(f"{champ} : date AAAA-MM-JJ attendue", f"{_field(champ)}: expected date YYYY-MM-DD"))
     try:
         dt.date.fromisoformat(x)
     except ValueError:
-        raise ValueError(f"{champ} : date inexistante") from None
+        raise ValueError(tr(f"{champ} : date inexistante", f"{_field(champ)}: invalid calendar date")) from None
     return x
 
 
@@ -231,9 +282,9 @@ def _montant(x, champ):
     try:
         v = round(float(str(x).replace(",", ".")), 2)
     except ValueError:
-        raise ValueError(f"{champ} : nombre attendu") from None
+        raise ValueError(tr(f"{champ} : nombre attendu", f"{_field(champ)}: number expected")) from None
     if not 0 <= v < 10000:
-        raise ValueError(f"{champ} : montant hors limites")
+        raise ValueError(tr(f"{champ} : montant hors limites", f"{_field(champ)}: amount out of range"))
     return v
 
 
@@ -242,7 +293,7 @@ def _code(x, n, champ):
         return None
     x = str(x).strip().upper()
     if not re.fullmatch(rf"[A-Z]{{{n}}}", x):
-        raise ValueError(f"{champ} : code de {n} lettres attendu")
+        raise ValueError(tr(f"{champ} : code de {n} lettres attendu", f"{_field(champ)}: expected a {n}-letter code"))
     return x
 
 
@@ -251,53 +302,53 @@ def _texte(x, champ, n=80):
         return None
     x = " ".join(str(x).split())
     if len(x) > n or any(not c.isprintable() for c in x):
-        raise ValueError(f"{champ} : texte trop long ou invalide")
+        raise ValueError(tr(f"{champ} : texte trop long ou invalide", f"{_field(champ)}: text is too long or invalid"))
     return x
 
 
 def valider(raw: dict, grille: Grille, defaut_pays="FR") -> dict:
     """Nettoie une déclaration reçue du formulaire (ou lue dans le fichier). Lève ValueError avec un message clair."""
     if not isinstance(raw, dict):
-        raise ValueError("déclaration invalide")
+        raise ValueError(tr('déclaration invalide', 'invalid declaration'))
     service = _texte(raw.get("service"), "service", 40)
     if not service or not re.fullmatch(r"[a-z0-9_]+", service):
-        raise ValueError("service : identifiant attendu (ex. netflix)")
+        raise ValueError(tr('service : identifiant attendu (ex. netflix)', 'service: identifier expected (e.g. netflix)'))
     if service not in grille.services and service != "autre":
-        raise ValueError("service inconnu")
+        raise ValueError(tr('service inconnu', 'unknown service'))
     a = {"id": _texte(raw.get("id"), "id", 40) or f"{service}-{secrets.token_hex(3)}",
          "service": service,
          "nom": _texte(raw.get("nom"), "nom"),
          "formule": _texte(raw.get("formule"), "formule"),
          "options": [o for o in (_texte(x, "option", 60) for x in raw.get("options") or []) if o],
          "pays": _code(raw.get("pays"), 2, "pays") or defaut_pays,
-         "debut": _date(raw.get("debut"), "date de début", True),
-         "fin": _date(raw.get("fin"), "date de fin"),
+         "debut": _date(raw.get("debut"), tr('date de début', 'start date'), True),
+         "fin": _date(raw.get("fin"), tr('date de fin', 'end date')),
          "jour": None, "moyen": raw.get("moyen") or "carte",
          "montant": _montant(raw.get("montant"), "montant"),
          "devise": _code(raw.get("devise"), 3, "devise"),
          "rythme": raw.get("rythme") or None,
          "periodes": []}
     if a["rythme"] not in (None, "mensuel", "annuel"):
-        raise ValueError("rythme de facturation : mensuel ou annuel")
+        raise ValueError(tr('rythme de facturation : mensuel ou annuel', 'billing frequency: monthly or yearly'))
     if not re.fullmatch(r"[\w-]+", a["id"]):
-        raise ValueError("id invalide")
+        raise ValueError(tr('id invalide', 'invalid ID'))
     if raw.get("jour") not in (None, ""):
         try:
             a["jour"] = int(raw["jour"])
         except ValueError:
-            raise ValueError("jour de prélèvement : nombre attendu") from None
+            raise ValueError(tr('jour de prélèvement : nombre attendu', 'billing day: number expected')) from None
         if not 1 <= a["jour"] <= 31:
-            raise ValueError("jour de prélèvement : entre 1 et 31")
+            raise ValueError(tr('jour de prélèvement : entre 1 et 31', 'billing day: between 1 and 31'))
     a["moyen"] = {"banque": "carte"}.get(a["moyen"], a["moyen"])
     if a["moyen"] not in MOYENS:
-        raise ValueError("moyen de paiement : carte, paypal ou autre")
+        raise ValueError(tr('moyen de paiement : carte, paypal ou autre', 'payment method: carte, paypal or autre'))
     if a["fin"] and a["fin"] < a["debut"]:
-        raise ValueError("la date de fin précède la date de début")
+        raise ValueError(tr('la date de fin précède la date de début', 'end date comes before start date'))
     for p in raw.get("periodes") or []:
-        q = {"du": _date(p.get("du"), "période : du", True), "au": _date(p.get("au"), "période : au"),
-             "montant": _montant(p.get("montant"), "période : montant"), "formule": _texte(p.get("formule"), "période : formule"),
-             "pays": _code(p.get("pays"), 2, "période : pays"), "devise": _code(p.get("devise"), 3, "période : devise"),
-             "pause": bool(p.get("pause")), "motif": _texte(p.get("motif"), "période : motif", 60), "source": "saisie"}
+        q = {"du": _date(p.get("du"), tr('période : du', 'period: from'), True), "au": _date(p.get("au"), tr('période : au', 'period: to')),
+             "montant": _montant(p.get("montant"), tr('période : montant', 'period: amount')), "formule": _texte(p.get("formule"), tr('période : formule', 'period: plan')),
+             "pays": _code(p.get("pays"), 2, tr('période : pays', 'period: country')), "devise": _code(p.get("devise"), 3, tr('période : devise', 'period: currency')),
+             "pause": bool(p.get("pause")), "motif": _texte(p.get("motif"), tr('période : motif', 'period: reason'), 60), "source": "saisie"}
         if "options" in p:
             q["options"] = [o for o in (_texte(x, "option", 60) for x in p.get("options") or []) if o]
         if p.get("jour_de_facturation") not in (None, ""):
@@ -305,18 +356,18 @@ def valider(raw: dict, grille: Grille, defaut_pays="FR") -> dict:
         if p.get("moyen"):
             q["moyen"] = {"banque": "carte"}.get(p["moyen"], p["moyen"])
             if q["moyen"] not in MOYENS:
-                raise ValueError("période : moyen de paiement inconnu")
+                raise ValueError(tr('période : moyen de paiement inconnu', 'period: unknown payment method'))
         if q["au"] and q["au"] < q["du"]:
-            raise ValueError("période : « au » précède « du »")
+            raise ValueError(tr('période : « au » précède « du »', 'period: end date comes before start date'))
         if not (q["pause"] or q["montant"] is not None or q["formule"] or "options" in q or q["pays"]):
-            raise ValueError("période : indiquer un montant, une formule, un pays ou une pause")
+            raise ValueError(tr('période : indiquer un montant, une formule, un pays ou une pause', 'period: specify an amount, plan, country or pause'))
         a["periodes"].append({k: v for k, v in q.items() if (v is not None and v is not False) or k in ("du",)})   # 0 € (offert) est gardé
     # qui paie (« qui_paie ») : une personne (identifiant de personnes.json, « moi » par défaut) ou le foyer, réparti à parts égales
     # entre les personnes de « partage » (toutes si la liste est vide)
     pay = raw.get("qui_paie") or None
     if pay is not None:
         if not isinstance(pay, str) or not re.fullmatch(r"[\w-]{1,40}", pay):
-            raise ValueError("qui paie : une personne ou « foyer »")
+            raise ValueError(tr('qui paie : une personne ou « foyer »', 'payer: a person or the household (foyer)'))
         a["qui_paie"] = pay
         part = [x for x in raw.get("partage") or [] if isinstance(x, str) and re.fullmatch(r"[\w-]{1,40}", x)]
         if pay == "foyer" and part:
@@ -414,7 +465,7 @@ def calculer(a: dict, grille: Grille, confirmes=None, today=None) -> dict:
                 c.update(montant=t["montant"], devise=t["devise"] or c["devise"], source="grille", statut="estime",
                          a_verifier=t["a_verifier"], notes=t["notes"])
         else:
-            msg = "aucun tarif indicatif pour ce service : saisis le montant à la main"
+            msg = tr('aucun tarif indicatif pour ce service : saisis le montant à la main', 'no reference price for this service: enter the amount manually')
             c["notes"].append(msg)
             if msg not in messages:
                 messages.append(msg)
@@ -492,14 +543,14 @@ def candidats(a, cycles, ops, grille, regl, decisions):
                 same = c["montant"] is not None and abs(-o["amount"] - c["montant"]) <= tol
                 raisons = []
                 if svc:
-                    raisons.append("libellé au nom du service")
+                    raisons.append(tr('libellé au nom du service', 'transaction description names the service'))
                 if via:
-                    raisons.append("passe par un intermédiaire (" + via.upper() + ")")
+                    raisons.append(tr("passe par un intermédiaire (" + via.upper() + ")", "paid via an intermediary (" + via.upper() + ")"))
                 if same:
-                    raisons.append("montant attendu")
+                    raisons.append(tr('montant attendu', 'expected amount'))
                 if (same and (svc or via)) or (svc and not same):
                     if svc and not same and c["montant"] is not None:
-                        raisons.append("montant différent de l'attendu : hausse ou formule à corriger ?")
+                        raisons.append(tr("montant différent de l'attendu : hausse ou formule à corriger ?", 'amount differs from expected: price increase or plan change?'))
                     found.append({"operation": oid, "date": o["date"], "libelle": o["description"], "montant": round(-o["amount"], 2),
                                   "raisons": raisons, "ecart_jours": (d - b).days, "montant_attendu": same})
         for f in found:
@@ -544,14 +595,14 @@ def tendance(mois, seuil=SEUIL_TENDANCE):
     last = max(by)
     B = [by[y] for y in (_ym_add(last, -k) for k in range(11, -1, -1)) if y in by]
     A = [by[y] for y in (_ym_add(last, -k) for k in range(23, 11, -1)) if y in by]
-    fenetre = "sur un an"
+    fenetre = tr('sur un an', 'over one year')
     if len(A) < 4 or len(B) < 4:
         lst = sorted(by.values(), key=lambda m: m["ym"])
         k = min(12, len(lst) // 2)
         if k < 3:
-            return {"kind": "court", "text": "Historique trop court pour une tendance"}
+            return {"kind": "court", "text": tr('Historique trop court pour une tendance', 'History is too short to establish a trend')}
         A, B = lst[-2 * k:-k], lst[-k:]
-        fenetre = f"sur les {k} derniers mois (contre les {k} précédents)"
+        fenetre = tr(f"sur les {k} derniers mois (contre les {k} précédents)", f"over the last {k} months (vs the previous {k})")
     pa, pb = sum(m["paye"] for m in A) / len(A), sum(m["paye"] for m in B) / len(B)
     ca, cb = sum(m["contenus"] for m in A) / len(A), sum(m["contenus"] for m in B) / len(B)
     ya, yb = pa / ca, pb / cb
@@ -564,7 +615,10 @@ def tendance(mois, seuil=SEUIL_TENDANCE):
     else:
         prix = (rp - 1) * 100
     conso = tot - prix if abs(math.log(r)) > 1e-9 else (rc - 1) * 100
-    return {"kind": t["kind"], "text": f"{t['text']} {fenetre}", "fenetre": fenetre,
+    tendance_txt = t["text"]
+    if is_en() and t["ch"] is not None:
+        tendance_txt = "Stable" if t["kind"] == "stable" else f"{'Up' if t['ch'] > 0 else 'Down'} {round(abs(t['ch']) * 100)} %"
+    return {"kind": t["kind"], "text": f"{tendance_txt} {fenetre}", "fenetre": fenetre,
             "variation": round(tot, 1), "effet_tarif": round(prix, 1), "effet_conso": round(conso, 1),
             "contenus_avant": round(ca, 2), "contenus_apres": round(cb, 2),
             "periode_avant": [A[0]["ym"], A[-1]["ym"]], "periode_apres": [B[0]["ym"], B[-1]["ym"]],
@@ -725,7 +779,7 @@ class Abonnements:
     # --- qui paie
     def _personnes(self):
         at = getattr(self.m, "attrib", None)
-        return [p for p in at.personnes() if not p.get("implicite")] if at else [{"id": "moi", "nom": "Moi"}]
+        return [p for p in at.personnes() if not p.get("implicite")] if at else [{"id": "moi", "nom": tr("Moi", "Me")}]
 
     def part(self, a):
         """Part de cet abonnement portée par la vue affichée (« Moi », une personne, ou tout le foyer = 1)."""
@@ -744,8 +798,8 @@ class Abonnements:
         pay = a.get("qui_paie") or "moi"
         if pay == "foyer":
             part = [noms[x] for x in (a.get("partage") or list(noms)) if x in noms]
-            return "le foyer, à parts égales" + (f" ({', '.join(part)})" if len(part) > 1 else "")
-        return noms.get(pay, "Moi")
+            return tr('le foyer, à parts égales', 'the household, split equally') + (f" ({', '.join(part)})" if len(part) > 1 else "")
+        return noms.get(pay, tr("Moi", "Me"))
 
     def _couverture(self, source):
         """Couverture d'un export pour savoir si « rien regardé » est une information. Pour les historiques complets
@@ -790,8 +844,7 @@ class Abonnements:
         if not rows:
             return None
         return {"mois": rows, "part": round(sum(r["part"] for r in rows) / len(rows), 4), "n_mois": len(rows),
-                "note": "Abonnements déclarés ÷ charges fixes du mois (loyer, abonnements, banque… selon les hypothèses), "
-                        "sur les mois bancaires complets. Un abonnement prélevé sur le compte fait déjà partie de ces charges."}
+                "note": tr('Abonnements déclarés ÷ charges fixes du mois (loyer, abonnements, banque… selon les hypothèses), sur les mois bancaires complets. Un abonnement prélevé sur le compte fait déjà partie de ces charges.', 'Declared subscriptions ÷ fixed monthly expenses (rent, subscriptions, banking… according to the assumptions), for complete banking months. A subscription debited from the account is already part of those expenses.')}
 
     # --- API
     def catalogue(self):
@@ -806,25 +859,29 @@ class Abonnements:
                     fin = self.grille.fins.get((key, p, f))
                     x = {"nom": f, "depuis": lst[0]["du"], "retiree": fin["fin"] if fin else None, "rythme": self.grille.rythme(key, p, f),
                          "a_verifier": any(t.get("statut") == "a_verifier" for t in lst), "n_tarifs": len(lst)}
+                    if is_en():
+                        x["nom_label"] = _plan_label(self.grille, key, p, f)
                     if M:
                         x["prix_actuel"] = lst[-1]["prix_mensuel"]
                         x["hausses"] = self.grille.hausses(key, p, f)
                         x["sources"] = sorted({t["source"] for t in lst})
                     fl.append(x)
-                pays[p] = {"formules": fl, "options": [{"key": o, "nom": self.grille.options_noms.get(o, o)} for o in self.grille.options(key, p)],
+                pays[p] = {"formules": fl, "options": [{"key": o, "nom": _EN_OPTIONS.get(o, self.grille.options_noms.get(o, o)) if is_en() else self.grille.options_noms.get(o, o)} for o in self.grille.options(key, p)],
                            "devise": self.grille.devise(p)}
             services.append({"key": key, "nom": s.get("nom", key), "source": s.get("source"), "niveau": s.get("niveau"), "pays": pays})
         codes = sorted(set(self.grille.pays) | set(PAYS))
         return {"services": services, "releve": self.grille.releve,
                 "pays": [{"code": c, "nom": pays_nom(c, self.grille), "grille": c in self.grille.pays,
                           "devise": self.grille.devise(c)} for c in codes],
-                "pays_par_defaut": self.regl["pays_par_defaut"], "moyens": MOYENS}
+                "pays_par_defaut": self.regl["pays_par_defaut"], "moyens": _moyens()}
 
     def _decl_out(self, a, r):
         M = self.afficher
         out = {k: a.get(k) for k in ("id", "service", "nom", "formule", "options", "pays", "debut", "fin", "jour", "moyen")}
         out["nom_service"] = a.get("nom") or self.grille.nom(a["service"])
-        out["moyen_label"] = MOYENS.get(a["moyen"], a["moyen"])
+        out["moyen_label"] = _moyens().get(a["moyen"], a["moyen"])
+        if is_en():
+            out["formule_label"] = _plan_label(self.grille, a["service"], a["pays"], a.get("formule"))
         out["qui_paie"], out["partage"] = a.get("qui_paie") or "moi", a.get("partage") or []
         out["qui_paie_txt"], out["part_vue"] = self.qui_paie_txt(a), round(self.part(a), 4)
         out["n_echeances"] = len(r["cycles"])
@@ -836,6 +893,9 @@ class Abonnements:
         out["pauses"] = r["pauses"]
         keep = ("du", "au", "n", "devise", "source", "statut", "pays", "formule", "options", "a_verifier") + (("notes",) if M else ())
         out["periodes"] = [{k: p[k] for k in keep} | ({"montant": p["montant"]} if M else {}) for p in r["periodes"]]
+        if is_en():
+            for period in out["periodes"]:
+                period["formule_label"] = _plan_label(self.grille, a["service"], period["pays"], period["formule"])
         out["periodes_saisies"] = [{k: v for k, v in p.items() if M or k != "montant"} for p in a.get("periodes") or []]
         if M:
             out["montant_saisi"] = a.get("montant")
@@ -874,7 +934,7 @@ class Abonnements:
             parts = {a["id"]: self.part(a) for a in decls}
             if not any(parts.values()):
                 contenus[key] = {"service": key, "nom": s.get("nom", key), "source": src, "part": 0,
-                                 "paye_par": " et ".join(self.qui_paie_txt(a) for a in decls)}
+                                 "paye_par": tr(" et ", " and ").join(self.qui_paie_txt(a) for a in decls)}
                 continue
             cycles = [dict(c, montant=c["montant"] * parts[a["id"]] if c["montant"] is not None else None)
                       for a in decls for c in calc[a["id"]]["cycles"]]
@@ -887,8 +947,10 @@ class Abonnements:
         out = {
             "argent_visible": M,
             "reglage_config": "afficher_montants" in (self.cfg.get("abonnements") or {}),
-            "tarifs_indicatifs": f"Prix publics relevés le {_fr(self.grille.releve)} (presse et pages officielles) ; chaque prix a sa source. "
+            "tarifs_indicatifs": tr(f"Prix publics relevés le {_fr(self.grille.releve)} (presse et pages officielles) ; chaque prix a sa source. "
                                  "Les montants « estimés » viennent de cette grille tant que tu ne les as pas confirmés ou corrigés.",
+                                 f"Public prices recorded on {_fr(self.grille.releve)} (press and official pages); each price has a source. "
+                                 "Estimated amounts come from this reference list until you confirm or correct them."),
             "catalogue": self.catalogue(),
             "abonnements": [self._decl_out(a, calc[a["id"]]) for a in self.decl],
             "problemes": self.erreurs,
@@ -898,30 +960,30 @@ class Abonnements:
             "n_candidats": len(cands),
             # Bulles d'aide de la vue : une liste de phrases courtes par sujet.
             "methode": {
-                "contenu": ["Un contenu = un film, ou une saison d'une série.",
-                            "Chaque période de facturation est répartie à parts égales entre les contenus regardés pendant cette période.",
-                            "Un contenu regardé sur plusieurs périodes reçoit une part dans chacune ; son coût est la somme de ses parts.",
-                            "Chiffre du haut : total payé ÷ contenus distincts. Courbe : part d'un contenu dans le mois."],
-                "visionnage": ["Une lecture = un épisode, un film ou un titre écouté.",
-                               "Chaque période de facturation est répartie à parts égales entre ses lectures."],
-                "temps": ["Total payé ÷ temps passé, d'après les durées de l'export.",
-                          "Calculé seulement quand presque toutes les lectures ont une durée."],
-                "tendance": ["Deux fenêtres de 12 mois comparées (sinon deux moitiés égales d'au moins 3 mois).",
-                             "Effet des tarifs : variation de ce que tu paies par mois.",
-                             "Effet de la consommation : variation du nombre de contenus ou de lectures par mois.",
-                             "Décomposition log-additive : les deux effets s'additionnent pour donner la variation totale."],
-                "hausse": ["Une hausse s'applique au premier prélèvement à partir de sa date d'effet.",
-                           "Quand la source donne une date « abonnés existants », c'est elle qui compte pour un abonnement déjà en cours."],
-                "fiabilite": ["Estimé : tiré de la grille des tarifs publics.",
-                              "Confirmé : prélèvement retrouvé dans ta banque et validé par toi, ou saisi par toi.",
-                              "Inconnu : aucun tarif indicatif. Jamais compté à zéro."],
-                "banque": ["Rewind propose les opérations qui ressemblent à un prélèvement : libellé au nom du service ou d'un intermédiaire (PayPal…), somme attendue, date proche de l'échéance (± 3 jours).",
-                           "Rien n'est validé sans toi.",
-                           "Deux opérations possibles pour une même échéance : marquées « ambigu ».",
-                           "Virements internes et remboursements ne sont jamais proposés."],
-                "vides": ["Mois payé sans rien regarder : compté dans le total, pas dans la courbe.",
-                          "Période payée en dehors de l'export : ni dans le total, ni « sans visionnage ».",
-                          "Lecture hors des périodes d'abonnement connues : coût inconnu, jamais compté à zéro."],
+                "contenu": [tr("Un contenu = un film, ou une saison d'une série.", 'One title = one film or one season of a series.'),
+                            tr('Chaque période de facturation est répartie à parts égales entre les contenus regardés pendant cette période.', 'Each billing period is divided equally between the titles watched during that period.'),
+                            tr('Un contenu regardé sur plusieurs périodes reçoit une part dans chacune ; son coût est la somme de ses parts.', 'A title watched across several periods receives a share in each; its cost is the sum of those shares.'),
+                            tr("Chiffre du haut : total payé ÷ contenus distincts. Courbe : part d'un contenu dans le mois.", 'Headline figure: total paid ÷ distinct titles. Chart: the share allocated to a title in the month.')],
+                "visionnage": [tr('Une lecture = un épisode, un film ou un titre écouté.', 'One play = one episode, film or track listened to.'),
+                               tr('Chaque période de facturation est répartie à parts égales entre ses lectures.', 'Each billing period is divided equally between its plays.')],
+                "temps": [tr("Total payé ÷ temps passé, d'après les durées de l'export.", 'Total paid ÷ time spent, using durations from the export.'),
+                          tr('Calculé seulement quand presque toutes les lectures ont une durée.', 'Calculated only when almost all plays have a recorded duration.')],
+                "tendance": [tr("Deux fenêtres de 12 mois comparées (sinon deux moitiés égales d'au moins 3 mois).", 'Compare two 12-month windows (or two equal periods of at least three months).'),
+                             tr('Effet des tarifs : variation de ce que tu paies par mois.', 'Pricing effect: change in what you pay each month.'),
+                             tr('Effet de la consommation : variation du nombre de contenus ou de lectures par mois.', 'Usage effect: change in the number of titles or plays per month.'),
+                             tr("Décomposition log-additive : les deux effets s'additionnent pour donner la variation totale.", 'Log-additive decomposition: the two effects add up to the total change.')],
+                "hausse": [tr("Une hausse s'applique au premier prélèvement à partir de sa date d'effet.", 'A price increase applies to the first payment on or after its effective date.'),
+                           tr("Quand la source donne une date « abonnés existants », c'est elle qui compte pour un abonnement déjà en cours.", 'When the source gives an effective date for existing subscribers, that date applies to subscriptions already in progress.')],
+                "fiabilite": [tr('Estimé : tiré de la grille des tarifs publics.', 'Estimated: taken from the public reference price list.'),
+                              tr('Confirmé : prélèvement retrouvé dans ta banque et validé par toi, ou saisi par toi.', 'Confirmed: bank payment matched and approved by you, or entered by you.'),
+                              tr('Inconnu : aucun tarif indicatif. Jamais compté à zéro.', 'Unknown: no reference price. Never treated as zero.')],
+                "banque": [tr("Rewind propose les opérations qui ressemblent à un prélèvement : libellé au nom du service ou d'un intermédiaire (PayPal…), somme attendue, date proche de l'échéance (± 3 jours).", 'Rewind suggests transactions that resemble a subscription payment: service or intermediary (PayPal, etc.), expected amount and date near the billing date (± 3 days).'),
+                           tr("Rien n'est validé sans toi.", 'Nothing is confirmed without you.'),
+                           tr('Deux opérations possibles pour une même échéance : marquées « ambigu ».', 'Two possible transactions for one payment are marked as ambiguous.'),
+                           tr('Virements internes et remboursements ne sont jamais proposés.', 'Internal transfers and refunds are never suggested.')],
+                "vides": [tr('Mois payé sans rien regarder : compté dans le total, pas dans la courbe.', 'Paid month without viewing: included in the total, not in the chart.'),
+                          tr("Période payée en dehors de l'export : ni dans le total, ni « sans visionnage ».", 'Paid period outside export coverage: neither included in the total nor classified as no viewing.'),
+                          tr("Lecture hors des périodes d'abonnement connues : coût inconnu, jamais compté à zéro.", 'Play outside known subscription periods: cost unknown, never treated as zero.')],
             },
         }
         if M:
@@ -957,13 +1019,13 @@ class Abonnements:
         - avec « operation » (celle qu'on vient de reconnaître) : les opérations au même libellé, une par échéance
           non confirmée, au même décalage de jours. Elles sont proposées ; c'est la vue qui les fait confirmer."""
         if not self.afficher:
-            raise ValueError("affiche d'abord les montants dans la vue Abonnements")
+            raise ValueError(tr("affiche d'abord les montants dans la vue Abonnements", 'first enable amounts in the Subscriptions view'))
         a = next((x for x in self.decl if x["id"] == raw.get("abonnement")), None)
         if a is None:
-            raise ValueError("abonnement inconnu")
+            raise ValueError(tr('abonnement inconnu', 'unknown subscription'))
         cycles = self.calcul()[a["id"]]["cycles"]
         if not cycles:
-            raise ValueError("aucune échéance pour cet abonnement")
+            raise ValueError(tr('aucune échéance pour cet abonnement', 'no payments due for this subscription'))
         tol = float(self.regl["tolerance"])
         noms = {x["id"]: x.get("nom") or self.grille.nom(x["service"]) for x in self.decl}
         pris = {d["operation"]: d["abonnement"] for d in self.decisions if d["decision"] == "confirme"}
@@ -985,7 +1047,7 @@ class Abonnements:
                    "meme_montant": c["montant"] is not None and abs(-o["amount"] - c["montant"]) <= tol,
                    "ecart_jours": (D(o["date"]) - ref).days}
             if oid(o) in pris:
-                out["confirme_pour"] = noms.get(pris[oid(o)], "un autre abonnement")
+                out["confirme_pour"] = noms.get(pris[oid(o)], tr('un autre abonnement', 'another subscription'))
             return out
 
         op = raw.get("operation")
@@ -994,17 +1056,17 @@ class Abonnements:
             try:
                 jours = max(1, min(31, int(raw.get("jours") or 7)))
             except (TypeError, ValueError):
-                raise ValueError("nombre de jours attendu")
+                raise ValueError(tr('nombre de jours attendu', 'number of days expected'))
             ref = D(date)
             rows = [ligne(o, cycle_de(o["date"]), ref) for o in sorties if abs((D(o["date"]) - ref).days) <= jours]
             rows.sort(key=lambda x: (abs(x["ecart_jours"]), x["date"], x["libelle"]))
             return {"mode": "fenetre", "date": date, "jours": jours, "operations": rows[:200],
                     "mois_couvert": self.m is not None and date[:7] in self.m.months}
         if not isinstance(op, str) or not re.fullmatch(r"[0-9a-f]{6,64}#\d{1,4}", op):
-            raise ValueError("opération invalide")
+            raise ValueError(tr('opération invalide', 'invalid transaction'))
         o0 = next((o for o in sorties if oid(o) == op), None)
         if o0 is None:
-            raise ValueError("opération introuvable dans les exports Bankin'")
+            raise ValueError(tr("opération introuvable dans les exports Bankin'", 'transaction not found in the Bankin’ exports'))
 
         def cle(o):       # libellé sans ses chiffres (date, numéro de carte, référence) : « CB NETFLIX 0412 » = « CB NETFLIX 0512 »
             return " ".join(re.sub(r"\d+", " ", norm(o["description"])).split())
@@ -1038,11 +1100,8 @@ _MONEY = re.compile(r"\d[\d\s.,]*\s?(€|EUR\b)|(€|\bEUR)\s?\d[\d.,]*", re.I)
 
 
 def _fr(d):
-    from .insights import MOIS
-    if not d:
-        return "?"
-    x = D(d)
-    return f"{'1er' if x.day == 1 else x.day} {MOIS[x.month - 1]} {x.year}"
+    from .insights import fr_date
+    return fr_date(D(d).isoformat(), lang="en" if is_en() else "fr") if d else "?"
 
 
 def _clean(s):
@@ -1078,7 +1137,7 @@ def supprimer(cfg, aid):
         data["abonnements"] = [x for x in data["abonnements"] if x.get("id") != aid]
         data["rapprochements"] = [d for d in data["rapprochements"] if d.get("abonnement") != aid]
         if len(data["abonnements"]) == n:
-            raise ValueError("abonnement inconnu")
+            raise ValueError(tr('abonnement inconnu', 'unknown subscription'))
         save_user(cfg, data)
     return {"ok": True}
 
@@ -1087,14 +1146,14 @@ def decider(cfg, model, raw):
     """Confirme ou rejette une opération proposée. Rien n'est jamais confirmé sans cet appel."""
     aid, ech, op, dec = raw.get("abonnement"), raw.get("echeance"), raw.get("operation"), raw.get("decision")
     if dec not in ("confirme", "rejete", "annuler"):
-        raise ValueError("décision : confirme, rejete ou annuler")
+        raise ValueError(tr('décision : confirme, rejete ou annuler', 'decision: confirme, rejete or annuler'))
     _date(ech, "échéance", True)
     if not isinstance(op, str) or not re.fullmatch(r"[0-9a-f]{6,64}#\d{1,4}", op):
-        raise ValueError("opération invalide")
+        raise ValueError(tr('opération invalide', 'invalid transaction'))
     with _lock:
         data = load_user(cfg)
         if not any(x.get("id") == aid for x in data["abonnements"]):
-            raise ValueError("abonnement inconnu")
+            raise ValueError(tr('abonnement inconnu', 'unknown subscription'))
         data["rapprochements"] = [d for d in data["rapprochements"]
                                   if not (d.get("abonnement") == aid and (d.get("operation") == op or (dec == "confirme" and d.get("echeance") == ech and d.get("decision") == "confirme")))]
         if dec != "annuler":
@@ -1103,7 +1162,7 @@ def decider(cfg, model, raw):
                 key, occ = op.split("#")
                 o = next((o for o in (model.ops if model is not None else []) if o["key"] == key and o["occ"] == int(occ)), None)
                 if o is None:
-                    raise ValueError("opération introuvable dans les exports Bankin'")
+                    raise ValueError(tr("opération introuvable dans les exports Bankin'", 'transaction not found in the Bankin’ exports'))
                 d["montant"], d["date"] = round(-o["amount"], 2), o["date"]
             data["rapprochements"].append(d)
         save_user(cfg, data)
@@ -1112,7 +1171,7 @@ def decider(cfg, model, raw):
 
 def regler_affichage(cfg, raw):
     if "afficher_montants" in (cfg.get("abonnements") or {}):
-        raise ValueError("réglage fixé dans config.json (abonnements.afficher_montants)")
+        raise ValueError(tr('réglage fixé dans config.json (abonnements.afficher_montants)', 'setting is fixed in config.json (abonnements.afficher_montants)'))
     with _lock:
         data = load_user(cfg)
         data["afficher_montants"] = bool(raw.get("afficher_montants"))

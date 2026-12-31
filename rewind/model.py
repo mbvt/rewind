@@ -5,6 +5,8 @@ Seuls sortent des pourcentages, des durées, des nombres d'événements et des l
 """
 from __future__ import annotations
 
+from .i18n import tr, is_en, import_note
+
 import datetime as dt
 import json
 import random
@@ -100,7 +102,7 @@ class Model:
         self._counts()
         self.stats_day = insights.day_stats(self)
         self.days_sorted = sorted(self.stats_day)
-        self._home = None
+        self._home = {}
         self.usage = Usage(self)
         # Top 10 Netflix : classement public par pays, rapproché localement de chaque visionnage
         self.top10 = Top10(cfg, top10_rows, [e for lst in self.events.values() for e in lst if e["source"] == "netflix"], clean)
@@ -117,7 +119,7 @@ class Model:
     def abonnements(self):
         """Couche « Abonnements », recalculée quand abonnements.json change (sans recharger la base)."""
         from .abonnements import Abonnements, stamp
-        s = stamp(self.cfg)
+        s = (stamp(self.cfg), is_en())
         if self._abos is None or self._abos[0] != s:
             self._abos = (s, Abonnements(self.cfg, self))
         return self._abos[1]
@@ -200,7 +202,7 @@ class Model:
         for ym, m in self.months.items():
             k = Counter(o["kind"] for o in self.ops if o["date"][:7] == ym)
             months.append({"ym": ym, "complete": m["complete"], "status": m["status"],
-                           "text": engine.STATUS_TEXT[m["status"]], "n_accounts": len(m["accounts"]),
+                           "text": engine.status_text(m["status"]), "n_accounts": len(m["accounts"]),
                            "n_ops": sum(k.values()), "n_income_ops": m["n_income"], "n_fixed_ops": k["fixed"],
                            "n_transfers": k["transfer_internal"], "n_external": k["transfer_external"]})
         unpaired = sum(1 for o in self.ops if o["kind"] == "transfer_internal" and o["paired"] is False)
@@ -215,11 +217,11 @@ class Model:
             "app": "rewind",                       # permet à `serve` de reconnaître un Rewind déjà lancé
             "version": __version__,
             "default_date": default,
-            "sources": {k: {"group": v[0], "label": v[1],
+            "sources": {k: {"group": tr(v[0], {"bankin": "Spending", "uber": "Rides & meals", "netflix": "Viewings", "prime": "Viewings", "amazon": "Orders", "youtube": "Viewings", "tiktok": "Viewings", "spotify": "Listening"}[k]), "label": v[1],
                             "coverage": [{"start": s, "end": e, "certainty": c} for s, e, c in self.cov.get(k, [])]}
                         for k, v in SOURCES.items()},
             "imports": [{"source": i["source"], "file": Path(i["path"]).name, "start": i["cov_start"], "end": i["cov_end"],
-                         "export_date": i.get("export_date"), "certainty": i["certainty"], "rows": i["n_rows"], "note": i["note"],
+                         "export_date": i.get("export_date"), "certainty": i["certainty"], "rows": i["n_rows"], "note": import_note(i["note"]),
                          "reconciliation": self.bank_report.get(i["id"]) if i["source"] == "bankin" else None}
                         for i in self.imports],
             "superseded_events": dict(self.superseded),
@@ -227,32 +229,32 @@ class Model:
             "profiles": {src: {"n": len(c), "hidden_events": self.hidden_profiles.get(src, 0),
                                "filtered": bool(self.hidden_profiles.get(src))}
                          for src, c in self.profiles.items()},
-            "vue": {"id": self.vue, "nom": "Tout le foyer" if self.vue == personnes.FOYER else self.attrib.nom(self.vue),
+            "vue": {"id": self.vue, "nom": tr("Tout le foyer", "Entire household") if self.vue == personnes.FOYER else self._person_label(self.vue),
                     "masques": dict(self.hidden_profiles)},
-            "personnes": [{"id": p["id"], "nom": p["nom"]} for p in self.attrib.personnes()],
+            "personnes": [{"id": p["id"], "nom": self._person_label(p["id"])} for p in self.attrib.personnes()],
             "top10": {"available": self.top10.available},
             "abonnements": {"n": len(self.abonnements().decl)},
             "months": months,
             "assumptions": {
-                "kinds": {k: {"label": engine.KIND_LABEL[k], "categories": [list(x) for x in b.get(k, [])],
+                "kinds": {k: {"label": engine.kind_label(k), "categories": [list(x) for x in b.get(k, [])],
                               "n_ops": kinds.get(k, 0)}
                           for k in ("income", "income_maybe", "fixed", "transfer_internal", "transfer_external", "refund", "excluded")},
-                "variable_note": "toute autre sortie d'argent est une dépense variable",
+                "variable_note": tr("toute autre sortie d'argent est une dépense variable", "any other outflow is a variable expense"),
                 "include_maybe_income": b["include_maybe_income"],
                 "include_external_transfers": b["include_external_transfers"],
                 "reserve_active": bool(b["reserve_per_month"]),
                 "transfers_unpaired": unpaired,
                 "bank_ops_deduplicated": self.n_bank_raw - len(self.ops),
                 "notes": [
-                    "100 % = revenus du mois − charges fixes, base calculée sur le mois complet.",
-                    "Seuls les mois antérieurs complets, à marge positive connue et au même périmètre de comptes entrent dans la médiane (un compte compte s’il porte au moins 10 % des opérations de dépense du mois).",
-                    "Un mois où le jour n'existe pas (31 en février) est exclu de la comparaison.",
-                    "Les virements sortants vers des tiers ne sont pas des achats : exclus des dépenses variables tant que vous ne les confirmez pas.",
-                    "Les remboursements sont déduits des dépenses variables du jour où ils arrivent.",
-                    "Netflix : l'export complet (profil, heure) prime sur le CSV simple (date seule) là où ils se chevauchent.",
-                    "TikTok : heures supposées en UTC. YouTube : couverture incertaine (historique clairsemé).",
-                    "Uber : le paiement est déjà dans Bankin' ; il n'est jamais ajouté une seconde fois.",
-                    "Amazon : une commande est un événement, pas une dépense ; son paiement n'est compté que s'il est dans Bankin'.",
+                    tr("100 % = revenus du mois − charges fixes, base calculée sur le mois complet.", "100% = monthly income minus fixed expenses, calculated over the complete month."),
+                    tr("Seuls les mois antérieurs complets, à marge positive connue et au même périmètre de comptes entrent dans la médiane (un compte compte s’il porte au moins 10 % des opérations de dépense du mois).", "Only prior complete months with a known positive margin and matching account scope enter the median (an account counts if it carries at least 10% of that month's spending transactions)."),
+                    tr("Un mois où le jour n'existe pas (31 en février) est exclu de la comparaison.", "A month without that calendar day (31 February, for example) is excluded."),
+                    tr("Les virements sortants vers des tiers ne sont pas des achats : exclus des dépenses variables tant que vous ne les confirmez pas.", "Outgoing transfers to third parties are not purchases; excluded from variable spending until you confirm them."),
+                    tr("Les remboursements sont déduits des dépenses variables du jour où ils arrivent.", "Refunds are deducted from variable spending on the day they arrive."),
+                    tr("Netflix : l'export complet (profil, heure) prime sur le CSV simple (date seule) là où ils se chevauchent.", "Netflix: the full export (profile, time) takes precedence over the simple CSV (date only) where they overlap."),
+                    tr("TikTok : heures supposées en UTC. YouTube : couverture incertaine (historique clairsemé).", "TikTok: times assumed UTC. YouTube: uncertain coverage (sparse history)."),
+                    tr("Uber : le paiement est déjà dans Bankin' ; il n'est jamais ajouté une seconde fois.", "Uber: payment is already in Bankin’; it is never added twice."),
+                    tr("Amazon : une commande est un événement, pas une dépense ; son paiement n'est compté que s'il est dans Bankin'.", "Amazon: an order is an event, not an expense; payment counts only if it is in Bankin’."),
                 ],
             },
         }
@@ -261,6 +263,13 @@ class Model:
         return {d: dict(c) for d, c in sorted(self.day_counts.items())}
 
     # ------------------------------------------------------------ personnes
+    def _person_label(self, pid):
+        if pid == personnes.MOI and self.attrib.nom(pid) == "Moi":
+            return tr(self.attrib.nom(pid), "Me")
+        if pid == personnes.AUTRES:
+            return tr(self.attrib.nom(pid), "Other profiles")
+        return self.attrib.nom(pid)
+
     def _qui_ev(self, g):
         """Ce dont le bouton « Ce n'est pas moi » a besoin : la personne actuelle, les visionnages concernés, et de quoi
         proposer une règle (série ou artiste, appareil, profil)."""
@@ -268,7 +277,7 @@ class Model:
         dev = Counter(x["meta"].get("device") for x in g if x["meta"].get("device")).most_common(1)
         ser = Counter(personnes.serie(x) for x in g if personnes.serie(x)).most_common(1)
         prof = {x["meta"].get("profile") for x in g} - {None}
-        out = {"qui": qui, "qui_nom": self.attrib.nom(qui), "uids": [x["uid"] for x in g]}
+        out = {"qui": qui, "qui_nom": self._person_label(qui), "uids": [x["uid"] for x in g]}
         if dev:
             out["appareil"] = dev[0][0]
         if ser:
@@ -298,15 +307,15 @@ class Model:
             for src, d in bucket.items():
                 out[src] = sorted(({"nom": k, "n": v["n"], "du": v["du"], "au": v["au"],
                                     "personne": (mapped or {}).get(src, {}).get(k),
-                                    "repartition": [{"id": q, "nom": at.nom(q), "n": n} for q, n in v["qui"].most_common()]}
+                                    "repartition": [{"id": q, "nom": self._person_label(q), "n": n} for q, n in v["qui"].most_common()]}
                                    for k, v in d.items()), key=lambda r: -r["n"])
             return out
         regles = []
         for r in doc["regles"]:
             n = sum(1 for e in self.partage if personnes.correspond(r, e))
-            regles.append(dict(r, n=n, personne_nom=at.nom(r["personne"])))
+            regles.append(dict(r, n=n, personne_nom=self._person_label(r["personne"])))
         exc = Counter(doc["exceptions"].values())
-        return {"personnes": [dict(p, n=dict(per.get(p["id"], {})), exceptions=exc.get(p["id"], 0)) for p in at.personnes()],
+        return {"personnes": [dict(p, nom=self._person_label(p["id"]), n=dict(per.get(p["id"], {})), exceptions=exc.get(p["id"], 0)) for p in at.personnes()],
                 "profils": rows(prof, doc["profils"]), "appareils": rows(dev), "regles": regles,
                 "netflix_profiles": bool(self.cfg.get("netflix_profiles")),
                 "sources": {s: SOURCES[s][1] for s in personnes.SOURCES if s in SOURCES}}
@@ -322,7 +331,7 @@ class Model:
                 "du": min((e["date"] for e in hit), default=None), "au": max((e["date"] for e in hit), default=None)}
 
     # ------------------------------------------------------------ API : un jour
-    def day(self, date):
+    def day(self, date, lang="fr"):
         dt.date.fromisoformat(date)
         timed, anyday, types = [], [], {}
         # --- dépenses (Bankin') : précision jour uniquement
@@ -330,16 +339,16 @@ class Model:
             st = self.stats[(o["key"], o["occ"])]
             ev = {"id": f"b:{o['key']}:{o['occ']}", "source": "bankin", "kind": "spend", "precision": "day",
                   "time": None, "end": None, "title": clean(o["description"]), "subtitle": clean(o["subcategory"]),
-                  "bank_kind": o["kind"], "bank_kind_label": engine.KIND_LABEL[o["kind"]],
+                  "bank_kind": o["kind"], "bank_kind_label": engine.kind_label(o["kind"]),
                   "raw_category": o["category"], "raw_subcategory": o["subcategory"],
                   "badges": []}
             if o["kind"] == "variable":
                 ev.update(share=st["share"], median_share=st["median_share"], n_median=st["n_median"])
                 types["sub:" + o["subcategory"]] = o["subcategory"]
             if o["kind"] == "transfer_internal" and o.get("paired") is False:
-                ev["badges"].append("virement interne non apparié")
+                ev["badges"].append(tr("virement interne non apparié", "unmatched internal transfer"))
             if o.get("requalified"):
-                ev["badges"].append("requalifié par appariement")
+                ev["badges"].append(tr("requalifié par appariement", "reclassified by reconciliation"))
             anyday.append(ev)
         # --- autres sources
         buckets = defaultdict(list)
@@ -348,14 +357,19 @@ class Model:
         for src, lst in buckets.items():
             types["src:" + src] = SOURCES[src][1]
             if src == "spotify":
-                timed += self._sessions(lst, "spotify", "listen", "Écoute", "titre")
+                timed += self._sessions(lst, "spotify", "listen", tr("Écoute", "Listening"), tr("titre", "track"))
             elif src == "tiktok":
-                timed += self._sessions(lst, "tiktok", "scroll", "TikTok", "vidéo")
+                timed += self._sessions(lst, "tiktok", "scroll", "TikTok", tr("vidéo", "video"))
             else:
                 for e in lst:
                     ev = {"id": "e:" + e["uid"], "source": src, "kind": e["kind"], "precision": e["precision"],
                           "time": hhmm(e["start"]), "end": hhmm(e["end"]), "title": clean(e["title"]),
                           "subtitle": clean(e["subtitle"]), "badges": []}
+                    if is_en() and src == "uber" and e["kind"] == "ride" and ev["title"].startswith("Trajet Uber ("):
+                        ev["title"] = "Uber ride (" + ev["title"][len("Trajet Uber ("):]
+                    if is_en() and src == "amazon" and ev["subtitle"].startswith("Commande Amazon"):
+                        ev["subtitle"] = ev["subtitle"].replace("Commande Amazon", "Amazon order", 1)
+                        ev["subtitle"] = ev["subtitle"].replace(" exemplaires", " copies")
                     if e["meta"].get("duration_s"):
                         ev["minutes"] = round(e["meta"]["duration_s"] / 60)
                     if e["meta"].get("km"):
@@ -381,54 +395,57 @@ class Model:
             pos["mine_day"] = pos["mine"][int(date[8:10]) - 1]
         st = self.stats_day.get(date)
         return {
-            "date": date, "weekday": ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"][dt.date.fromisoformat(date).weekday()],
+            "date": date, "weekday": tr(["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"], ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"])[dt.date.fromisoformat(date).weekday()],
             "coverage": covs,
             "timed": timed, "any_day": anyday,
             "types": [{"key": k, "label": v} for k, v in sorted(types.items())],
             "position": pos,
             "prev_month_date": prev_month_same_day(date),
-            "summary": insights.parts(st) if st else [],
-            "tags": self._tags(date),
+            "summary": insights.parts(st, lang) if st else [],
+            "tags": self._tags(date, lang),
             "strip": self._strip(timed),
             "neighbors": self._neighbors(date),
-            "similar": self.similar(date),
+            "similar": self.similar(date, lang=lang),
         }
 
     # ------------------------------------------------------------ exploration
-    def home(self, today=None):
+    def home(self, today=None, lang="fr"):
         today = today or dt.date.today().isoformat()
-        if self._home is None or self._home[0] != today:
-            sections = insights.build(self, self.stats_day, today)
+        lang = "en" if lang == "en" else "fr"
+        cached = self._home.get(lang)
+        if cached is None or cached[0] != today:
+            sections = insights.build(self, self.stats_day, today, lang)
             tags = defaultdict(list)
             for sec in sections:
                 for c in sec["cards"]:
                     if sec["key"] not in ("today", "rich"):
                         tags[c["date"]].append(f"{c['kicker']} · {c['title']}")
             rich = sum(1 for s in self.stats_day.values() if len(s["sources"]) >= 3)
-            self._home = (today, {
+            cached = (today, {
                 "today": today, "sections": sections,
                 "totals": {"days": len(self.stats_day), "rich_days": rich,
                            "first": self.days_sorted[0] if self.days_sorted else None,
                            "last": self.days_sorted[-1] if self.days_sorted else None},
             }, dict(tags))
-        return self._home[1]
+            self._home[lang] = cached
+        return cached[1]
 
-    def _tags(self, date):
-        self.home()
-        return self._home[2].get(date, [])
+    def _tags(self, date, lang="fr"):
+        self.home(lang=lang)
+        return self._home[lang][2].get(date, [])
 
-    def recap(self, year):
+    def recap(self, year, lang="fr"):
         """Récap léger de chaque journée d'une année (pour l'infobulle du calendrier)."""
         y = str(year)
-        return {d: insights.parts(st)
+        return {d: insights.parts(st, lang)
                 for d, st in self.stats_day.items() if d[:4] == y}
 
-    def top(self, year, n=8):
+    def top(self, year, n=8, lang="fr"):
         """Les journées les plus riches d'une année."""
         c = sorted((s for d, s in self.stats_day.items() if d[:4] == str(year)), key=lambda s: -s["score"])[:n]
-        return {"year": str(year), "cards": [insights.day_card(s) for s in c]}
+        return {"year": str(year), "cards": [insights.day_card(s, lang=lang) for s in c]}
 
-    def similar(self, date, n=3):
+    def similar(self, date, n=3, lang="fr"):
         """Journées au même profil de sources, les plus riches d'abord, hors voisinage immédiat."""
         st = self.stats_day.get(date)
         if not st:
@@ -441,7 +458,7 @@ class Model:
             if s["date"][:7] in months:
                 continue
             months.add(s["date"][:7])
-            out.append(insights.day_card(s))
+            out.append(insights.day_card(s, lang=lang))
             if len(out) == n:
                 break
         return out
@@ -504,7 +521,7 @@ class Model:
                 ev["items"] = [{"time": hhmm(x["start"]), "title": clean(x["title"]), "subtitle": clean(x["subtitle"]),
                                 "fiche": rec.artist_of(x["uid"])} for x in g[:60]]
             else:
-                ev["title"] = f"{len(g)} {unit}{'s' if len(g) > 1 else ''} regardée{'s' if len(g) > 1 else ''}"
+                ev["title"] = tr(f"{len(g)} {unit}{'s' if len(g) > 1 else ''} regardée{'s' if len(g) > 1 else ''}", f"{len(g)} {unit}{'s' if len(g) > 1 else ''} watched")
                 ev["subtitle"] = ""
             out.append(ev)
         return out
@@ -515,11 +532,11 @@ class Model:
         near = [o for dd in (d - dt.timedelta(days=1), d, d + dt.timedelta(days=1))
                 for o in self.ops_by_date.get(dd.isoformat(), []) if "uber" in o["description"].lower() and o["amount"] < 0]
         if not near:
-            return "paiement non retrouvé dans Bankin'"
+            return tr("paiement non retrouvé dans Bankin'", "payment not found in Bankin’")
         amt = e.get("_amount")
         if amt is not None and any(abs(-o["amount"] - amt) < 0.011 for o in near):
-            return "paiement déjà compté dans Bankin'"
-        return "paiement probable dans Bankin' (rapprochement incertain)"
+            return tr("paiement déjà compté dans Bankin'", "payment already counted in Bankin’")
+        return tr("paiement probable dans Bankin' (rapprochement incertain)", "probable payment in Bankin’ (uncertain match)")
 
     def _amazon_badge(self, e, same_day):
         """Rapprochement Bankin' ↔ Amazon : Amazon débite à l'expédition, parfois colis par colis. Indicatif seulement."""
@@ -529,25 +546,25 @@ class Model:
         near = [o for k in range(0, 8) for o in self.ops_by_date.get((d + dt.timedelta(days=k)).isoformat(), [])
                 if o["amount"] < 0 and any(x in o["description"].lower() for x in ("amazon", "amzn"))]
         if not near:
-            return "paiement non retrouvé dans Bankin'"
+            return tr("paiement non retrouvé dans Bankin'", "payment not found in Bankin’")
         lines = [x.get("_amount") for x in same_day if x["meta"].get("order") == e["meta"].get("order")]
         totals = [e.get("_amount")] + ([sum(lines)] if all(a is not None for a in lines) else [])
         if any(t is not None and abs(-o["amount"] - t) < 0.011 for t in totals for o in near):
-            return "paiement déjà compté dans Bankin'"
-        return "paiement probable dans Bankin' (rapprochement incertain)"
+            return tr("paiement déjà compté dans Bankin'", "payment already counted in Bankin’")
+        return tr("paiement probable dans Bankin' (rapprochement incertain)", "probable payment in Bankin’ (uncertain match)")
 
     # ------------------------------------------------------------ API : sauts
     def jump(self, date, mode, key=None, direction="next"):
         if mode == "prev_month":
             d = prev_month_same_day(date)
-            return {"date": d, "reason": None if d else "ce jour n'existe pas le mois précédent"}
+            return {"date": d, "reason": None if d else tr("ce jour n'existe pas le mois précédent", "this day does not exist in the previous month")}
         if mode == "next_month":
             x = dt.date.fromisoformat(date)
             y, m = (x.year, x.month + 1) if x.month < 12 else (x.year + 1, 1)
             try:
                 return {"date": dt.date(y, m, x.day).isoformat(), "reason": None}
             except ValueError:
-                return {"date": None, "reason": "ce jour n'existe pas le mois suivant"}
+                return {"date": None, "reason": tr("ce jour n'existe pas le mois suivant", "this day does not exist in the next month")}
         if mode == "similar" and key:
             if key.startswith("sub:"):
                 sub = key[4:]
@@ -557,7 +574,7 @@ class Model:
                 days = sorted(d for d, c in self.day_counts.items() if c.get(src))
             days = [d for d in days if d != date]
             if not days:
-                return {"date": None, "reason": "aucun autre jour de ce type"}
+                return {"date": None, "reason": tr("aucun autre jour de ce type", "no other day of this type")}
             if direction == "random":
                 return {"date": random.choice(days), "reason": None}
             if direction == "prev":

@@ -452,3 +452,41 @@ class TestQuiPaie(Base):
         self.assertEqual((o["abonnements"][0]["qui_paie"], o["abonnements"][0]["part_vue"]), ("foyer", 0.5))
         with redirect_stdout(io.StringIO()):
             self.assertEqual(privacy_check(self.cfg), 0)
+
+
+class TestLangueAbonnements(Base):
+    def test_api_en_preserve_plan_identifiants_notes_et_confidentialite(self):
+        from rewind.i18n import localize
+        self.cfg["abonnements"] = {"afficher_montants": True}
+        raw = {"service": "spotify", "formule": "Premium Personnel", "debut": "2021-01-01",
+               "pays": "FR", "nom": "Mon abonnement (nom choisi)",
+               "periodes": [{"du": "2021-02-01", "au": "2021-02-28", "montant": 9.5, "motif": "Note personnelle"}]}
+        a = valider(raw, G)
+        ab.save_user(self.cfg, {"abonnements": [a], "rapprochements": []})
+        with localize("fr"):
+            fr = ab.Abonnements(self.cfg, today="2021-03-31", grille=G).overview()
+        with localize("en"):
+            en = ab.Abonnements(self.cfg, today="2021-03-31", grille=G).overview()
+            with self.assertRaisesRegex(ValueError, "unknown service"):
+                valider({"service": "inconnu"}, G)
+        self.assertEqual(fr["abonnements"][0]["id"], en["abonnements"][0]["id"])
+        self.assertEqual(fr["abonnements"][0]["nom"], en["abonnements"][0]["nom"])
+        self.assertEqual(en["abonnements"][0]["formule"], "Premium Personnel")
+        self.assertEqual(en["abonnements"][0]["formule_label"], "Premium Individual")
+        self.assertEqual(fr["abonnements"][0]["totaux"], en["abonnements"][0]["totaux"])
+        self.assertIn("Note personnelle", en["abonnements"][0]["periodes"][1]["notes"])
+        self.assertEqual(en["catalogue"]["moyens"]["carte"], "Card or direct debit")
+        self.cfg["abonnements"]["afficher_montants"] = False
+        with localize("en"):
+            hidden = ab.Abonnements(self.cfg, today="2021-03-31", grille=G).overview()
+        self.assertNotIn("totaux", hidden["abonnements"][0])
+        self.assertNotIn("montant", hidden["abonnements"][0]["periodes"][0])
+
+    def test_tendance_et_messages_en(self):
+        from rewind.i18n import localize
+        data = [{"ym": f"2025-{m:02d}", "paye": 10 if m <= 3 else 20, "contenus": 5} for m in range(1,7)]
+        with localize("en"):
+            result = tendance(data)
+            self.assertTrue(result["text"].startswith("Up "))
+            no_price = calculer(decl(debut="2019-01-05"), G, today="2019-01-31")
+            self.assertIn("no reference price", no_price["messages"][0])

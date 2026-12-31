@@ -6,6 +6,8 @@ indexés, et chaque libellé passe par clean().
 """
 from __future__ import annotations
 
+from .i18n import tr, is_en
+
 import datetime as dt
 import re
 from collections import Counter, defaultdict
@@ -23,6 +25,15 @@ TYPES = {
     "video": ("Vidéo", "Vidéos"),
     "commande": ("Article commandé", "Articles commandés"),
 }
+def type_labels(t):
+    return tr(TYPES[t], {
+        "serie": ("Series", "Series"), "titre": ("Film or title", "Films and titles"),
+        "artiste": ("Artist", "Artists"), "morceau": ("Track", "Tracks"),
+        "podcast": ("Podcast", "Podcasts"), "video": ("Video", "Videos"),
+        "commande": ("Ordered item", "Ordered items"),
+    }[t])
+
+
 INDEXED = ("netflix", "prime", "spotify", "youtube", "amazon")
 MIN_QUERY = 2
 PER_TYPE = 8
@@ -51,7 +62,9 @@ def episode_of(title):
         return None
     label = p["season_label"]
     if norm(label).startswith(norm(p["series"]) + " "):     # « Stranger Things: Stranger Things 4: … » → « Saison 4 »
-        label = f"Saison {p['season']}"
+        label = tr(f"Saison {p['season']}", f"Season {p['season']}")
+    if is_en() and re.fullmatch(r"(?i)(saison|season)\s+\d+", label):
+        label = f"Season {p['season']}"
     ep = p["episode"]
     m = EP_NUM_RE.match(norm(ep))
     if m:
@@ -106,7 +119,7 @@ class Recherche:
     def _summary(self, x):
         ev = x["events"]
         mins = [m for m in map(_minutes, ev) if m is not None]
-        return {"id": x["id"], "source": x["source"], "type": x["type"], "type_label": TYPES[x["type"]][0],
+        return {"id": x["id"], "source": x["source"], "type": x["type"], "type_label": type_labels(x["type"])[0],
                 "label": self.clean(x["label"]), "sub": self.clean(x["sub"]) if x["sub"] else None,
                 "count": len(ev), "days": x["n_days"], "first": ev[0]["date"], "last": ev[-1]["date"],
                 "minutes": round(sum(mins)) if mins else None}
@@ -142,7 +155,7 @@ class Recherche:
         for *_, x in hits:
             groups[x["type"]].append(x)
         return {"q": q, "total": len(hits), "highlights": False,
-                "groups": [{"type": t, "label": TYPES[t][1], "total": len(groups[t]),
+                "groups": [{"type": t, "label": type_labels(t)[1], "total": len(groups[t]),
                             "items": [self._summary(x) for x in groups[t][:per_type]]}
                            for t in TYPES if groups.get(t)]}
 
@@ -155,7 +168,7 @@ class Recherche:
         for t in TYPES:
             lst = sorted(groups.get(t, []), key=lambda x: (-x["n_days"], -len(x["events"]), norm(x["label"])))
             if lst:
-                out.append({"type": t, "label": TYPES[t][1], "total": len(lst), "items": [self._summary(x) for x in lst[:per_type]]})
+                out.append({"type": t, "label": type_labels(t)[1], "total": len(lst), "items": [self._summary(x) for x in lst[:per_type]]})
         return {"q": "", "total": 0, "highlights": True, "groups": out}
 
     # ------------------------------------------------------------ fiche
@@ -216,14 +229,14 @@ class Recherche:
         ev, clean = x["events"], self.clean
         if x["type"] == "artiste":
             c = Counter(e["title"] for e in ev if e["title"])
-            return {"label": "Morceaux les plus écoutés", "items": [{"title": clean(t), "count": n} for t, n in c.most_common(12)]}
+            return {"label": tr("Morceaux les plus écoutés", "Most played tracks"), "items": [{"title": clean(t), "count": n} for t, n in c.most_common(12)]}
         if x["type"] == "serie":
             items = []
             for g in self._seasons(ev, count=True):          # déjà triés par date : la première vue fixe l'ordre
                 g["episodes"].sort(key=lambda p: (p["n"] is None, p["n"] or 0))    # numérotés d'abord, puis par première vue
                 items.append({"title": g["label"], "count": sum(p["count"] for p in g["episodes"]),
                               "episodes": len(g["episodes"]), "list": g["episodes"]})
-            return {"label": "Saisons", "items": items} if items else None
+            return {"label": tr("Saisons", "Seasons"), "items": items} if items else None
         return None
 
     def _short(self, x, title):
@@ -232,7 +245,7 @@ class Recherche:
         if ep is None:
             return self.clean(title)
         _, label, n, t = ep
-        return self.clean(f"{label}\u00a0· {t}" if t else f"{label}\u00a0· ép. {n}" if n is not None else label)
+        return self.clean(f"{label}\u00a0· {t}" if t else tr(f"{label}\u00a0· ép. {n}", f"{label}\u00a0· ep. {n}") if n is not None else label)
 
     def _seasons(self, events, count=False):
         """Épisodes groupés par saison, dans l'ordre de la première vue ; un épisode revu n'apparaît qu'une fois."""

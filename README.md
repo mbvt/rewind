@@ -71,6 +71,10 @@ Le dossier contient aussi `Rewind.bat`, un lanceur de secours qui marche même a
 | Un fichier déposé est « non reconnu » | C'est presque toujours le mauvais format d'export : l'écran **＋ Ajouter** dit lequel redemander. |
 | Autre chose | Demandez de l'aide à un assistant (voir « Installer avec un assistant » plus bas) : il lit `AGENTS.md`, qui recense les problèmes connus. |
 
+### Langue de l’interface
+
+Depuis Rewind 0.14.0, le sélecteur **FR / EN** dans l’en-tête conserve le choix dans le navigateur, sans changer les exports, la base ni le fuseau horaire. Les textes de l’interface et les explications générées par Rewind sont traduites localement. Les titres, artistes, profils, libellés bancaires et autres données originales sont conservés tels quels. Les versions antérieures à 0.14.0 ne disposent pas du sélecteur.
+
 ## Principes
 - **Local** : Python standard (≥ 3.9) et JavaScript sans dépendance. Le serveur n'écoute que sur `127.0.0.1`. Pour un serveur à soi, voir [`docs/HEBERGEMENT_1.1.0.md`](docs/HEBERGEMENT_1.1.0.md). Aucun LLM, aucun identifiant bancaire, aucun service externe.
 - **Aucun montant affiché, sauf demande explicite** : les montants bancaires servent au calcul local (statut des mois, budget) et n'apparaissent jamais dans l'interface ni dans l'API. Seule exception : la vue **Abonnements**, si le réglage `abonnements.afficher_montants` est actif, et uniquement dans cette vue. `python3 -m rewind check` le vérifie.
@@ -82,7 +86,7 @@ Le dossier contient aussi `Rewind.bat`, un lanceur de secours qui marche même a
 Rewind part du choix de ne pas afficher les sommes dépensées dans la frise. Le repère n'est pas le solde d'un compte ni le revenu brut, mais la **marge mensuelle disponible après charges fixes** :
 
 - **100 %** correspond aux revenus du mois, moins les charges fixes (loyer, abonnements et autres charges configurées), et moins une éventuelle réserve d'épargne si elle a été renseignée.
-- Chaque dépense variable est exprimée en **part de cette marge nette**. Ainsi, si 18 % ont été consommés, il reste théoriquement 82 % de la marge du mois. Ce n'est pas un solde bancaire.
+- Chaque dépense variable est exprimée en **part de cette marge nette**. Ainsi, si 18 % ont été consommés, il reste théoriquement 82 % de la marge du mois. Ce n'est pas un solde bancaire. Dans la vue Jour, Rewind affiche explicitement la part restante de la marge à cette date, ou son dépassement si les dépenses variables excèdent la marge.
 - Le cumul permet de comparer le même jour à la médiane des autres mois comparables, même lorsque les revenus ou les charges fixes changent.
 
 Si la marge est inconnue ou non positive, Rewind ne fabrique pas de pourcentage. Les montants servent uniquement aux calculs locaux ; leur affichage reste réservé à l'option explicite de la vue Abonnements.
