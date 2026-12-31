@@ -352,6 +352,32 @@ class TestInsights(Base):
         self.assertTrue(d["summary"])
         self.assertEqual(d["neighbors"]["prev"], "2023-01-05")
 
+    def test_langue_ne_change_pas_les_donnees_ni_le_cache_francais(self):
+        from rewind.server import route
+        from rewind import insights
+        self.bank("export_banks_2023-01-01_2023-02-28.csv", month_rows("2023-01") + month_rows("2023-02"))
+        self.imp()
+        mod = self.model()
+        fr = mod.home("2024-01-12")
+        en = mod.home("2024-01-12", lang="en")
+        self.assertEqual(fr["totals"], en["totals"])
+        self.assertEqual([[c["id"] for c in s["cards"]] for s in fr["sections"]],
+                         [[c["id"] for c in s["cards"]] for s in en["sections"]])
+        self.assertNotEqual(fr["sections"][0]["title"], en["sections"][0]["title"])
+        self.assertEqual(mod.home("2024-01-12"), fr)
+        date = "2023-01-12"
+        fr_day = route(mod, "/api/day", {"date": [date]})
+        en_day = route(mod, "/api/day", {"date": [date], "lang": ["en"]})
+        self.assertEqual(fr_day["any_day"], en_day["any_day"])
+        self.assertEqual(fr_day["coverage"], en_day["coverage"])
+        self.assertIn("expense", en_day["summary"][0]["text"])
+        self.assertIn("dépense", fr_day["summary"][0]["text"])
+        self.assertEqual(route(mod, "/api/day", {"date": [date], "lang": ["xx"]}), fr_day)
+        self.assertIn("January", insights.fr_date(date, lang="en"))
+        blob = json.dumps([en, en_day, route(mod, "/api/top", {"year": ["2023"], "lang": ["en"]})], ensure_ascii=False)
+        for amount in ("2000", "800", "60.0", "30.0", "€"):
+            self.assertNotIn(amount, blob)
+
 
 class TestUsages(Base):
     def test_courbe_hebdo_pic_et_aucun_montant(self):

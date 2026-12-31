@@ -69,6 +69,10 @@ Le dossier contient aussi `Rewind.bat`, un lanceur de secours qui marche même a
 | Un fichier déposé est « non reconnu » | C'est presque toujours le mauvais format d'export : l'écran **＋ Ajouter** dit lequel redemander. |
 | Autre chose | Demandez de l'aide à un assistant (voir « Installer avec un assistant » plus bas) : il lit `AGENTS.md`, qui recense les problèmes connus. |
 
+### Langue de l’interface (aperçu)
+
+Le sélecteur **FR / EN** dans l’en-tête conserve le choix dans le navigateur, sans changer les exports, la base ni le fuseau horaire. La traduction anglaise est un aperçu : navigation, ajout d’exports, accueil, calendrier et principaux repères du jour sont traduits ; la recherche, les usages, le Top 10, les abonnements, les profils et certains messages détaillés restent à terminer. Aucun service de traduction externe n'est utilisé. Les titres, artistes et libellés de tes exports sont conservés tels quels.
+
 ## Principes
 - **Local** : Python standard (≥ 3.9) et JavaScript sans dépendance. Le serveur n'écoute que sur `127.0.0.1`. Pour un serveur à soi, voir [`docs/HEBERGEMENT_1.1.0.md`](docs/HEBERGEMENT_1.1.0.md). Aucun LLM, aucun identifiant bancaire, aucun service externe.
 - **Aucun montant affiché, sauf demande explicite** : les montants bancaires servent au calcul local (statut des mois, budget) et n'apparaissent jamais dans l'interface ni dans l'API. Seule exception : la vue **Abonnements**, si le réglage `abonnements.afficher_montants` est actif, et uniquement dans cette vue. `python3 -m rewind check` le vérifie.

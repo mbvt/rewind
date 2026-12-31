@@ -2,7 +2,7 @@
 // Rewind : aucune requête externe. Aucun montant n'arrive ici (pourcentages, durées et comptes), sauf dans la vue
 // Abonnements quand le réglage abonnements.afficher_montants est actif.
 const SRC = {
-  bankin:  {label: "Dépenses", color: "var(--bankin)"},
+  bankin:  {label: trText("Dépenses"), color: "var(--bankin)"},
   uber:    {label: "Uber", color: "var(--uber)"},
   netflix: {label: "Netflix", color: "var(--netflix)"},
   prime:   {label: "Prime Video", color: "var(--prime)"},
@@ -12,15 +12,15 @@ const SRC = {
   spotify: {label: "Spotify", color: "var(--spotify)"},
 };
 const HEX = {bankin: "#0f766e", uber: "#374151", netflix: "#c8102e", prime: "#0e7fb8", amazon: "#9a6a12", youtube: "#e26a00", tiktok: "#c2185b", spotify: "#1a9a4a"};
-const MOIS = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
-const ABR = ["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
-const JOURS = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
+const MOIS = LANGUAGE === "en" ? ["January","February","March","April","May","June","July","August","September","October","November","December"] : ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+const ABR = LANGUAGE === "en" ? ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"] : ["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
+const JOURS = LANGUAGE === "en" ? ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"] : ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const S = {open: {}, meta: null, frise: null, home: null, day: null, year: null, on: new Set(Object.keys(SRC)), back: "#/"};
 const $ = (id) => document.getElementById(id);
 const pct = (x) => (x == null ? "–" : Math.round(x * 100) + " %");
-const pct1 = (x) => (x == null ? "–" : (x * 100 < 10 ? (x * 100).toFixed(1).replace(".", ",") : Math.round(x * 100)) + " %");
+const pct1 = (x) => (x == null ? "–" : (x * 100 < 10 ? (x * 100).toLocaleString(LOCALE, {minimumFractionDigits: 1, maximumFractionDigits: 1}) : Math.round(x * 100)) + " %");
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const nf = (n) => n.toLocaleString("fr-FR");
+const nf = (n) => n.toLocaleString(LOCALE);
 
 function h(tag, attrs, ...kids) {
   const e = document.createElement(tag);
@@ -38,8 +38,8 @@ const sv = (t, a, txt) => { const e = document.createElementNS(NS, t); for (cons
 // « Vue de » : Moi (défaut), une autre personne, ou tout le foyer. Toutes les lectures de l'API portent la vue choisie.
 const VUE = () => localStorage.getItem("rewind.vue") || "moi";
 const withVue = (p) => VUE() === "moi" ? p : p + (p.includes("?") ? "&" : "?") + "vue=" + encodeURIComponent(VUE());
-const api = (p) => fetch(withVue(p)).then((r) => { if (!r.ok) throw new Error("réponse " + r.status); return r.json(); });
-const fmtDate = (d, y = true) => { const [yy, m, j] = d.split("-").map(Number); return `${j === 1 ? "1er" : j} ${MOIS[m - 1]}${y ? " " + yy : ""}`; };
+const api = (p) => fetch(withVue(p) + (withVue(p).includes("?") ? "&" : "?") + "lang=" + LANGUAGE).then((r) => { if (!r.ok) throw new Error(trText("réponse ") + r.status); return r.json(); });
+const fmtDate = (d, y = true) => { const [yy, m, j] = d.split("-").map(Number); return `${j === 1 && LANGUAGE === "fr" ? "1er" : j} ${MOIS[m - 1]}${y ? " " + yy : ""}`; };
 const weekday = (d) => JOURS[new Date(d + "T12:00:00").getDay()];
 const notice = (t) => { $("notice").textContent = t || ""; };
 const dot = (s) => h("span", {class: "dot", style: `--c:${SRC[s].color}`, title: SRC[s].label});
@@ -62,7 +62,7 @@ function timeBar(parts, big = false) {
   if (!t.length) return null;
   const tot = t.reduce((a, p) => a + p.minutes, 0);
   const tip = t.map((p) => `${SRC[p.source].label} ${p.estimated ? "~" : ""}${fmtMin(p.minutes)}`).join(" · ");
-  return h("span", {class: "tbar" + (big ? " big" : ""), title: tip, "aria-label": "Temps passé : " + tip},
+  return h("span", {class: "tbar" + (big ? " big" : ""), title: tip, "aria-label": trText("Temps passé : ") + tip},
     h("span", {class: "tbar-track"}, t.map((p) => h("i", {style: `--c:${SRC[p.source].color};flex:${p.minutes}`}))),
     h("span", {class: "tbar-t"}, (t.some((p) => p.estimated) ? "~" : "") + fmtMin(tot)));
 }
@@ -75,15 +75,15 @@ function insightCard(c) {
     c.text ? h("div", {class: "tx"}, c.text) : null,
     c.figure || c.text ? h("div", {class: "when"}, cap(c.when)) : null,
     h("ul", null, c.parts.map((p) => h("li", null, srcIcon(p.source, 16), h("span", null, p.text)))),
-    h("div", {class: "go"}, "Ouvrir la journée →"));
+    h("div", {class: "go"}, trText("Ouvrir la journée →")));
 }
 
 // ------------------------------------------------------------------ accueil : à découvrir
 function viewHome() {
   const t = S.home.totals, v = [];
-  v.push(h("h1", null, `${nf(t.days)} journées en mémoire`));
-  v.push(h("p", {class: "lead"}, `Du ${fmtDate(t.first)} au ${fmtDate(t.last)}. ${nf(t.rich_days)} d'entre elles sont racontées par au moins trois sources à la fois : ce sont les plus intéressantes à rouvrir. Voici par où commencer.`));
-  v.push(h("div", {class: "panel"}, h("h3", null, "Ce que tes exports couvrent — clique une année pour la parcourir"), h("div", {class: "covchart"}, coverageChart())));
+  v.push(h("h1", null, trText("{0} journées en mémoire", nf(t.days))));
+  v.push(h("p", {class: "lead"}, trText("Du {0} au {1}. {2} d'entre elles sont racontées par au moins trois sources à la fois : ce sont les plus intéressantes à rouvrir. Voici par où commencer.", fmtDate(t.first), fmtDate(t.last), nf(t.rich_days))));
+  v.push(h("div", {class: "panel"}, h("h3", null, trText("Ce que tes exports couvrent — clique une année pour la parcourir")), h("div", {class: "covchart"}, coverageChart())));
   for (const sec of S.home.sections) {
     v.push(h("section", {class: "sec"}, h("h2", null, sec.title), h("p", {class: "blurb"}, sec.blurb), h("div", {class: "cards"}, sec.cards.map(insightCard))));
   }
@@ -94,7 +94,7 @@ function coverageChart() {
   const keys = Object.keys(SRC), days = Object.keys(S.frise);
   const y0 = Number(days[0].slice(0, 4)), y1 = Number(days[days.length - 1].slice(0, 4)), ny = y1 - y0 + 1;
   const L = 78, T = 20, RH = 22, W = 1000, H = T + keys.length * RH + 6, mw = (W - L) / (ny * 12);
-  const svg = sv("svg", {viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": "Couverture de chaque source, mois par mois"});
+  const svg = sv("svg", {viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": trText("Couverture de chaque source, mois par mois")});
   const act = {};
   for (const d of days) for (const k in S.frise[d]) { const id = k + d.slice(0, 7); act[id] = (act[id] || 0) + 1; }
   keys.forEach((k, r) => {
@@ -110,7 +110,7 @@ function coverageChart() {
     }
   });
   for (let i = 0; i < ny; i++) {
-    const g = sv("g", {class: "yr", role: "link", tabindex: 0, "aria-label": `Parcourir ${y0 + i}`});
+    const g = sv("g", {class: "yr", role: "link", tabindex: 0, "aria-label": trText("Parcourir {0}", y0 + i)});
     g.append(sv("rect", {x: L + i * 12 * mw, y: 0, width: 12 * mw, height: H, fill: "transparent"}), sv("text", {x: L + (i * 12 + 6) * mw, y: 12, "text-anchor": "middle"}, String(y0 + i)),
       sv("line", {x1: L + i * 12 * mw, x2: L + i * 12 * mw, y1: 16, y2: H, stroke: "#e3e0d8"}));
     const open = () => { location.hash = "#/parcourir/" + (y0 + i); };
@@ -123,7 +123,7 @@ function coverageChart() {
 // ------------------------------------------------------------------ parcourir une année
 // Vue sans rien à montrer (premier lancement, ou aucun export du bon type) : une phrase et le chemin vers l'ajout.
 const emptyView = (title, text) => [h("h1", null, title), h("p", {class: "lead"}, text),
-  h("p", null, h("a", {class: "btn-a", href: "#/ajouter"}, "Ajouter un export →"))];
+  h("p", null, h("a", {class: "btn-a", href: "#/ajouter"}, trText("Ajouter un export →")))];
 // Tant qu'aucun export n'est importé, la barre secondaire ne garde que ce qui sert (le reste n'aurait rien à montrer).
 const markEmpty = () => document.body.classList.toggle("vide", !(S.home && S.home.totals.days));
 
@@ -135,42 +135,42 @@ function yearStats() {
 
 async function viewBrowse(year) {
   const ys = yearStats(), years = Object.keys(ys).sort().reverse();
-  if (!years.length) return emptyView("Rien à parcourir pour l'instant", "Le calendrier se remplit dès le premier export ajouté : chaque journée y montre ce que tu as écouté, regardé ou fait ce jour-là.");
+  if (!years.length) return emptyView(trText("Rien à parcourir pour l'instant"), trText("Le calendrier se remplit dès le premier export ajouté : chaque journée y montre ce que tu as écouté, regardé ou fait ce jour-là."));
   if (!ys[year]) year = years.find((y) => ys[y].rich) || years[0];
   S.year = year; S.mode = S.mode || "cal";
   const [top, recap] = await Promise.all([api("/api/top?year=" + year), api("/api/recap?year=" + year), T10() ? top10Data() : null]);
-  const host = h("div"), peek = h("div", {class: "peek", "aria-live": "polite"}, "Survole ou clique un jour pour voir ce qu'il contient.");
-  const filters = h("div", {class: "filters", role: "group", "aria-label": "Filtrer par source"});
+  const host = h("div"), peek = h("div", {class: "peek", "aria-live": "polite"}, trText("Survole ou clique un jour pour voir ce qu'il contient."));
+  const filters = h("div", {class: "filters", role: "group", "aria-label": trText("Filtrer par source")});
   const legend = h("div", {class: "legend"});
-  const modes = h("div", {class: "seg", role: "group", "aria-label": "Affichage"});
-  const renders = h("div", {class: "seg small", role: "group", "aria-label": "Rendu"});
+  const modes = h("div", {class: "seg", role: "group", "aria-label": trText("Affichage")});
+  const renders = h("div", {class: "seg small", role: "group", "aria-label": trText("Rendu")});
   S.render = S.render || "inhab";
   const draw = () => {
     hidePop();
     filters.replaceChildren(...filterChips(null, draw));
-    modes.replaceChildren(...[["cal", "Calendrier"], ["frise", "Frise"]].map(([k, l]) => h("button", {class: S.mode === k ? "on" : "", "aria-pressed": String(S.mode === k), onclick: () => { S.mode = k; draw(); }}, l)));
-    renders.replaceChildren(h("span", {class: "seg-l"}, "Rendu"), ...RENDERS.map(([k, l, t]) => h("button", {class: S.render === k ? "on" : "", title: t, "aria-pressed": String(S.render === k), onclick: () => { S.render = k; draw(); }}, l)));
+    modes.replaceChildren(...[["cal", trText("Calendrier")], ["frise", trText("Frise")]].map(([k, l]) => h("button", {class: S.mode === k ? "on" : "", "aria-pressed": String(S.mode === k), onclick: () => { S.mode = k; draw(); }}, l)));
+    renders.replaceChildren(h("span", {class: "seg-l"}, trText("Rendu")), ...RENDERS.map(([k, l, t]) => h("button", {class: S.render === k ? "on" : "", title: t, "aria-pressed": String(S.render === k), onclick: () => { S.render = k; draw(); }}, l)));
     host.replaceChildren(S.mode === "cal" ? calendarYear(Number(year), recap) : h("div", {class: "frise"}, friseTable(Number(year), recap)));
-    legend.replaceChildren(h("span", null, RENDERS.find((x) => x[0] === S.render)[2]), h("span", null, h("i", {class: "sw nocov"}), "non couvert"));
+    legend.replaceChildren(h("span", null, RENDERS.find((x) => x[0] === S.render)[2]), h("span", null, h("i", {class: "sw nocov"}), trText("non couvert")));
     peek.hidden = true;
   };
   draw();
   return [
-    h("h1", null, `Parcourir ${year}`),
-    h("p", {class: "lead"}, `${nf(ys[year].n)} journées avec des données, dont ${nf(ys[year].rich)} racontées par au moins trois sources.`),
-    h("div", {class: "years"}, years.map((y) => h("button", {class: y === year ? "on" : "", onclick: () => { location.hash = "#/parcourir/" + y; }}, y, h("small", null, ys[y].rich ? `${ys[y].rich} riches` : `${ys[y].n} j.`)))),
+    h("h1", null, trText("Parcourir {0}", year)),
+    h("p", {class: "lead"}, trText("{0} journées avec des données, dont {1} racontées par au moins trois sources.", nf(ys[year].n), nf(ys[year].rich))),
+    h("div", {class: "years"}, years.map((y) => h("button", {class: y === year ? "on" : "", onclick: () => { location.hash = "#/parcourir/" + y; }}, y, h("small", null, ys[y].rich ? trText("{0} riches", ys[y].rich) : trText("{0} j.", ys[y].n))))),
     h("div", {class: "panel"},
       h("div", {class: "row-head"}, h("div", {class: "seg-row"}, modes, renders), filters), h("div", {class: "row-head"}, legend),
       host, peek),
-    h("section", {class: "sec"}, h("h2", null, `Les journées les plus riches de ${year}`), h("p", {class: "blurb"}, "Classées par nombre de sources, puis par intensité."), h("div", {class: "cards"}, top.cards.map(insightCard))),
+    h("section", {class: "sec"}, h("h2", null, trText("Les journées les plus riches de {0}", year)), h("p", {class: "blurb"}, trText("Classées par nombre de sources, puis par intensité.")), h("div", {class: "cards"}, top.cards.map(insightCard))),
   ];
 }
 
 const RENDERS = [
-  ["inhab", "Inhabituel", "Seuls les jours qui sortent de tes habitudes ressortent ; le petit trait dit quelle source en est la cause."],
-  ["relief", "Relief", "Gris seulement : plus c'est foncé, plus la journée est riche et inhabituelle. Les couleurs n'apparaissent qu'au survol."],
-  ["doux", "Points atténués", "Un point par source, classés par nombre d'éléments ; les sources routinières sont grisées."],
-  ["points", "Points", "Un point par source, classés du plus d'éléments au moins d'éléments."],
+  ["inhab", trText("Inhabituel"), trText("Seuls les jours qui sortent de tes habitudes ressortent ; le petit trait dit quelle source en est la cause.")],
+  ["relief", trText("Relief"), trText("Gris seulement : plus c'est foncé, plus la journée est riche et inhabituelle. Les couleurs n'apparaissent qu'au survol.")],
+  ["doux", trText("Points atténués"), trText("Un point par source, classés par nombre d'éléments ; les sources routinières sont grisées.")],
+  ["points", trText("Points"), trText("Un point par source, classés du plus d'éléments au moins d'éléments.")],
 ];
 
 // ------------------------------------------------------------------ calendrier : points ordonnés + récap au survol
@@ -211,7 +211,7 @@ function srcIcon(k, size = 20) {
 function calendarYear(y, recap) {
   const wrap = h("div", {class: "cal r-" + S.render});
   for (let m = 1; m <= 12; m++) {
-    const grid = h("div", {class: "cal-grid"}, ...["L", "M", "M", "J", "V", "S", "D"].map((x) => h("div", {class: "cal-wd"}, x)));
+    const grid = h("div", {class: "cal-grid"}, ...(LANGUAGE === "en" ? ["M","T","W","T","F","S","S"] : ["L", "M", "M", "J", "V", "S", "D"]).map((x) => h("div", {class: "cal-wd"}, x)));
     const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7;
     for (let i = 0; i < lead; i++) grid.append(h("div"));
     for (let d = 1; d <= dim(y, m); d++) grid.append(dayCell(iso(y, m, d), recap, "cal-day", String(d)));
@@ -248,7 +248,7 @@ function dayCell(date, recap, base, label) {
   const sur = act.map(([k, n]) => [k, surprise(k, date, n)]);
   const odd = sur.filter(([, v]) => v >= ODD).sort((a, b) => b[1] - a[1]);
   const umax = sur.reduce((a, [, v]) => Math.max(a, v), 0);
-  const lab = `${cap(weekday(date))} ${fmtDate(date)} : ` + (act.length ? act.map(([k, n]) => `${SRC[k].label} ${n}`).join(", ") : nocov ? "non couvert" : "rien ce jour-là");
+  const lab = `${cap(weekday(date))} ${fmtDate(date)} : ` + (act.length ? act.map(([k, n]) => `${SRC[k].label} ${n}`).join(", ") : nocov ? trText("non couvert") : trText("rien ce jour-là"));
   const kids = label ? [h("span", {class: "cal-n"}, label)] : [];
   let cls = base + (act.length ? " has" : "") + (nocov ? " nocov" : ""), style = "";
   const r = S.render;
@@ -267,7 +267,7 @@ function dayCell(date, recap, base, label) {
     if (odd.length) kids.push(h("span", {class: "ticks"}, odd.slice(0, 3).map(([k]) => h("i", {style: `--c:${SRC[k].color}`}))));
     if (odd.length) cls += " odd";
   }
-  const cell = h("button", {class: cls, style, "aria-label": lab + (odd.length ? ` · inhabituel : ${odd.map(([k]) => SRC[k].label).join(", ")}` : ""), disabled: nocov,
+  const cell = h("button", {class: cls, style, "aria-label": lab + (odd.length ? trText(" · inhabituel : {0}", odd.map(([k]) => SRC[k].label).join(", ")) : ""), disabled: nocov,
     onclick: () => { hidePop(); location.hash = dayHref(date); }}, ...kids);
   if (act.length) {
     const show = () => showPop(cell, date, (recap[date] || []).filter((p) => S.on.has(p.source)), act, new Set(odd.map(([k]) => k)));
@@ -284,8 +284,8 @@ function showPop(cell, date, parts, act, odd = new Set()) {
   const byK = Object.fromEntries(parts.map((p) => [p.source, p.text]));
   POP = h("div", {class: "pop", role: "tooltip"},
     h("div", {class: "pop-h"}, `${cap(weekday(date))} ${fmtDate(date)}`),
-    h("ul", null, act.map(([k, n]) => h("li", null, srcIcon(k), h("div", null, h("b", null, SRC[k].label, odd.has(k) ? h("em", {class: "unus"}, " · inhabituel") : null), h("span", null, byK[k] || `${n} élément${n > 1 ? "s" : ""}`))))),
-    h("div", {class: "pop-f"}, "Clique pour ouvrir la journée"));
+    h("ul", null, act.map(([k, n]) => h("li", null, srcIcon(k), h("div", null, h("b", null, SRC[k].label, odd.has(k) ? h("em", {class: "unus"}, trText(" · inhabituel")) : null), h("span", null, byK[k] || trText("{0} élément{1}", n, n > 1 ? "s" : "")))))),
+    h("div", {class: "pop-f"}, trText("Clique pour ouvrir la journée")));
   document.body.append(POP);
   const r = cell.getBoundingClientRect(), pw = POP.offsetWidth, ph = POP.offsetHeight;
   let x = r.left + r.width / 2 - pw / 2, yy = r.bottom + 8;
@@ -324,26 +324,26 @@ async function viewDay(date) {
   $("date").value = date;
   const link = (label, to, title) => h("button", {disabled: !to, title: title || "", onclick: () => { location.hash = dayHref(to); }}, label);
   const active = new Set(d.timed.concat(d.any_day).map((e) => e.source));
-  const moments = h("div"), filters = h("div", {class: "filters", role: "group", "aria-label": "Filtrer par source"}), strip = h("div");
+  const moments = h("div"), filters = h("div", {class: "filters", role: "group", "aria-label": trText("Filtrer par source")}), strip = h("div");
   const draw = () => { filters.replaceChildren(...filterChips(d, draw)); moments.replaceChildren(...momentNodes(d)); strip.replaceChildren(stripChart(d)); };
   draw();
   const v = [
-    h("div", {class: "crumbs"}, h("a", {href: "#/parcourir/" + y}, `← Toute l'année ${y}`),
-      h("div", {class: "pager"}, link("◀ Journée précédente", nb.prev, nb.prev ? fmtDate(nb.prev) : "Aucune journée avant"), link("Journée suivante ▶", nb.next, nb.next ? fmtDate(nb.next) : "Aucune journée après"))),
-    h("h1", null, `${cap(d.weekday)} ${fmtDate(date)}`),
-    h("p", {class: "lead", style: "margin-bottom:0"}, active.size ? `${active.size} source${active.size > 1 ? "s" : ""} racontent cette journée.` : "Aucune donnée pour cette journée."),
+    h("div", {class: "crumbs"}, h("a", {href: "#/parcourir/" + y}, trText("← Toute l'année {0}", y)),
+      h("div", {class: "pager"}, link(trText("◀ Journée précédente"), nb.prev, nb.prev ? fmtDate(nb.prev) : trText("Aucune journée avant")), link(trText("Journée suivante ▶"), nb.next, nb.next ? fmtDate(nb.next) : trText("Aucune journée après")))),
+    h("h1", null, `${cap(weekday(date))} ${fmtDate(date)}`),
+    h("p", {class: "lead", style: "margin-bottom:0"}, active.size ? trText("{0} source{1} racontent cette journée.", active.size, active.size > 1 ? "s" : "") : trText("Aucune donnée pour cette journée.")),
     d.tags.length ? h("div", {class: "tags"}, d.tags.map((t) => h("span", {class: "tag"}, "★ " + t))) : null,
-    d.summary.some((p) => p.minutes) ? h("div", {class: "sum-bar"}, h("small", null, "Temps passé, du plus au moins chronophage"), timeBar(d.summary, true)) : null,
+    d.summary.some((p) => p.minutes) ? h("div", {class: "sum-bar"}, h("small", null, trText("Temps passé, du plus au moins chronophage")), timeBar(d.summary, true)) : null,
     d.summary.length ? h("div", {class: "sum"}, d.summary.map((s) => h("div", {style: `--c:${SRC[s.source].color}`}, h("small", null, srcIcon(s.source, 16), SRC[s.source].label), h("b", null, s.text)))) : null,
   ];
-  const left = h("div", {class: "panel"}, h("div", {class: "row-head"}, h("h3", {style: "margin:0"}, "Le fil de la journée"), filters), strip, moments);
+  const left = h("div", {class: "panel"}, h("div", {class: "row-head"}, h("h3", {style: "margin:0"}, trText("Le fil de la journée")), filters), strip, moments);
   left.addEventListener("redraw", draw);
   const right = h("div", null, positionPanel(d),
-    h("div", {class: "panel"}, h("h3", null, "Autour de cette date"), h("div", {class: "more", style: "margin-top:0"},
-      link("Même jour le mois précédent", d.prev_month_date, d.prev_month_date ? "" : "Ce jour n'existe pas le mois précédent"),
-      link("Il y a un an", nb.year_ago, nb.year_ago ? "" : "Aucune donnée un an plus tôt"))));
+    h("div", {class: "panel"}, h("h3", null, trText("Autour de cette date")), h("div", {class: "more", style: "margin-top:0"},
+      link(trText("Même jour le mois précédent"), d.prev_month_date, d.prev_month_date ? "" : trText("Ce jour n'existe pas le mois précédent")),
+      link(trText("Il y a un an"), nb.year_ago, nb.year_ago ? "" : trText("Aucune donnée un an plus tôt")))));
   v.push(h("div", {class: "grid"}, left, right));
-  if (d.similar.length) v.push(h("section", {class: "sec"}, h("h2", null, "D'autres journées du même genre"), h("p", {class: "blurb"}, "Mêmes sources présentes, dans d'autres mois."), h("div", {class: "cards"}, d.similar.map(insightCard))));
+  if (d.similar.length) v.push(h("section", {class: "sec"}, h("h2", null, trText("D'autres journées du même genre")), h("p", {class: "blurb"}, trText("Mêmes sources présentes, dans d'autres mois.")), h("div", {class: "cards"}, d.similar.map(insightCard))));
   return v;
 }
 
@@ -351,7 +351,7 @@ function stripChart(d) {
   const seg = d.strip.filter((s) => S.on.has(s.source)), rows = Object.keys(SRC).filter((k) => seg.some((s) => s.source === k));
   if (!rows.length) return h("span");
   const L = 74, W = 640, RH = 16, T = 4, H = T + rows.length * RH + 18, X = (m) => L + (Math.min(m, 1440) / 1440) * (W - L - 6);
-  const svg = sv("svg", {viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": "Répartition des moments sur 24 heures", style: "margin-bottom:10px"});
+  const svg = sv("svg", {viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": trText("Répartition des moments sur 24 heures"), style: "margin-bottom:10px"});
   for (let hh = 0; hh <= 24; hh += 3) svg.append(sv("line", {x1: X(hh * 60), x2: X(hh * 60), y1: T, y2: H - 16, stroke: "#eceae4"}), sv("text", {x: X(hh * 60), y: H - 3, "text-anchor": "middle"}, hh + " h"));
   rows.forEach((k, r) => {
     const y = T + r * RH;
@@ -361,17 +361,17 @@ function stripChart(d) {
   return svg;
 }
 
-const STATE_TXT = {aucune: "pas d'activité ce jour-là", aucune_incertaine: "pas d'activité enregistrée (couverture incertaine)", non_couvert: "données non couvertes à cette date"};
+const STATE_TXT = {aucune: trText("pas d'activité ce jour-là"), aucune_incertaine: trText("pas d'activité enregistrée (couverture incertaine)"), non_couvert: trText("données non couvertes à cette date")};
 
 function momentNodes(d) {
   const out = [], vis = (e) => S.on.has(e.source);
   const any = d.any_day.filter(vis), timed = d.timed.filter(vis);
-  if (timed.length) { out.push(h("div", {class: "secl"}, `Heure par heure · ${timed.length}`)); out.push(...preview(timed, "timed")); }
-  if (any.length) { out.push(h("div", {class: "secl"}, `Dans la journée · heure non fournie · ${any.length}`)); out.push(...preview(any.sort((a, b) => a.source.localeCompare(b.source)), "any")); }
-  if (!any.length && !timed.length) out.push(h("div", {class: "empty"}, "Rien à afficher pour les sources sélectionnées."));
+  if (timed.length) { out.push(h("div", {class: "secl"}, trText("Heure par heure · {0}", timed.length))); out.push(...preview(timed, "timed")); }
+  if (any.length) { out.push(h("div", {class: "secl"}, trText("Dans la journée · heure non fournie · {0}", any.length))); out.push(...preview(any.sort((a, b) => a.source.localeCompare(b.source)), "any")); }
+  if (!any.length && !timed.length) out.push(h("div", {class: "empty"}, trText("Rien à afficher pour les sources sélectionnées.")));
   const active = new Set(any.concat(timed).map((e) => e.source));
   const lines = Object.keys(SRC).filter((k) => S.on.has(k) && !active.has(k));
-  if (lines.length) { out.push(h("div", {class: "secl"}, "Sans événement")); lines.forEach((k) => out.push(h("div", {class: "cov"}, h("b", null, SRC[k].label), " — ", STATE_TXT[d.coverage[k]] || d.coverage[k]))); }
+  if (lines.length) { out.push(h("div", {class: "secl"}, trText("Sans événement"))); lines.forEach((k) => out.push(h("div", {class: "cov"}, h("b", null, SRC[k].label), " — ", STATE_TXT[d.coverage[k]] || d.coverage[k]))); }
   return out;
 }
 
@@ -380,32 +380,32 @@ const PREVIEW = 6;
 function preview(list, key) {
   if (list.length <= PREVIEW + 2 || S.open[key]) {
     const out = list.map(eventCard);
-    if (list.length > PREVIEW + 2) out.push(h("button", {class: "more-btn", onclick: (e) => { S.open[key] = false; e.target.closest(".panel").dispatchEvent(new Event("redraw")); }}, "Réduire"));
+    if (list.length > PREVIEW + 2) out.push(h("button", {class: "more-btn", onclick: (e) => { S.open[key] = false; e.target.closest(".panel").dispatchEvent(new Event("redraw")); }}, trText("Réduire")));
     return out;
   }
   const rest = list.slice(PREVIEW);
   const srcs = [...new Set(rest.map((e) => e.source))];
-  const span = rest[0].time ? ` · de ${rest[0].time} à ${rest[rest.length - 1].end || rest[rest.length - 1].time}` : "";
+  const span = rest[0].time ? trText(" · de {0} à {1}", rest[0].time, rest[rest.length - 1].end || rest[rest.length - 1].time) : "";
   return [...list.slice(0, PREVIEW).map(eventCard),
     h("button", {class: "more-btn", onclick: (e) => { S.open[key] = true; e.target.closest(".panel").dispatchEvent(new Event("redraw")); }},
-      h("span", {class: "more-ic"}, srcs.map((k) => srcIcon(k, 16))), `Afficher les ${rest.length} autres${span}`,
-      ...(() => { const n = rest.filter((e) => e.top10 && e.top10.state === "top").length; return n ? [h("span", {class: "badge t10"}, `dont ${n} visionnage${n > 1 ? "s" : ""} du Top 10`)] : []; })())];
+      h("span", {class: "more-ic"}, srcs.map((k) => srcIcon(k, 16))), trText("Afficher les {0} autres{1}", rest.length, span),
+      ...(() => { const n = rest.filter((e) => e.top10 && e.top10.state === "top").length; return n ? [h("span", {class: "badge t10"}, trText("dont {0} visionnage{1} du Top 10", n, n > 1 ? "s" : ""))] : []; })())];
 }
 
 function eventCard(e) {
   const t = e.time ? (e.end && e.end !== e.time ? `${e.time}–${e.end}` : e.time) : "";
   const bd = h("div", {class: "bd"});
-  if (e.source === "bankin") bd.append(e.bank_kind === "variable" ? h("span", {class: "badge"}, e.share != null ? `${pct1(e.share)} de la marge` : "marge inconnue") : h("span", {class: "badge g"}, e.bank_kind_label));
+  if (e.source === "bankin") bd.append(e.bank_kind === "variable" ? h("span", {class: "badge"}, e.share != null ? trText("{0} de la marge", pct1(e.share)) : "marge inconnue") : h("span", {class: "badge g"}, e.bank_kind_label));
   if (e.minutes && e.source !== "bankin") bd.append(h("span", {class: "badge g"}, e.minutes + " min"));
   if (e.km) bd.append(h("span", {class: "badge g"}, e.km.toString().replace(".", ",") + " km"));
   for (const b of e.badges || []) bd.append(h("span", {class: "badge o"}, b));
-  if (e.top10 && e.top10.state === "top") bd.append(h("a", {class: "badge t10", href: "#/top10", title: "Classement public hebdomadaire Netflix du pays où tu regardais (semaine du lundi au dimanche)"}, e.top10.label));
+  if (e.top10 && e.top10.state === "top") bd.append(h("a", {class: "badge t10", href: "#/top10", title: trText("Classement public hebdomadaire Netflix du pays où tu regardais (semaine du lundi au dimanche)")}, e.top10.label));
   if (e.qui && (VUE() !== "moi" || e.qui !== "moi")) bd.append(h("span", {class: "badge who"}, e.qui_nom));
-  if (e.uids) bd.append(h("button", {class: "who-btn", type: "button", title: "Dire qui a regardé ou écouté",
-    onclick: (x) => { x.stopPropagation(); const o = el.querySelector(".who"); if (o) o.remove(); else el.append(whoPanel(e)); }}, e.qui === "moi" ? "Ce n'est pas moi" : "Qui ?"));
+  if (e.uids) bd.append(h("button", {class: "who-btn", type: "button", title: trText("Dire qui a regardé ou écouté"),
+    onclick: (x) => { x.stopPropagation(); const o = el.querySelector(".who"); if (o) o.remove(); else el.append(whoPanel(e)); }}, e.qui === "moi" ? trText("Ce n'est pas moi") : "Qui ?"));
   const detail = detailOf(e);
   const el = h("div", {class: "ev", style: `--c:${SRC[e.source].color}`, ...(detail ? {tabindex: 0, role: "button", "aria-expanded": "false"} : {})},
-    h("div", {class: "ei"}, srcIcon(e.source, 18)), h("div", {class: "t"}, t), h("div", null, h("div", {class: "ti"}, e.fiche ? h("a", {class: "ti-l", href: "#/fiche/" + e.fiche, title: "Tout ce que tu as vu de ce titre", onclick: (x) => x.stopPropagation()}, e.title) : e.title), e.subtitle ? h("div", {class: "su"}, e.subtitle) : null), bd);
+    h("div", {class: "ei"}, srcIcon(e.source, 18)), h("div", {class: "t"}, t), h("div", null, h("div", {class: "ti"}, e.fiche ? h("a", {class: "ti-l", href: "#/fiche/" + e.fiche, title: trText("Tout ce que tu as vu de ce titre"), onclick: (x) => x.stopPropagation()}, e.title) : e.title), e.subtitle ? h("div", {class: "su"}, e.subtitle) : null), bd);
   if (detail) {
     const toggle = () => { const open = el.querySelector(".detail"); if (open) { open.remove(); el.setAttribute("aria-expanded", "false"); } else { el.append(detail()); el.setAttribute("aria-expanded", "true"); } };
     el.addEventListener("click", toggle); el.addEventListener("keydown", (k) => { if (k.key === "Enter" || k.key === " ") { k.preventDefault(); toggle(); } });
@@ -417,7 +417,7 @@ const SRCN = (k) => (SRC[k] || {}).label || k;
 const period = (r) => r.du === r.au ? fmtDate(r.du) : `${fmtDate(r.du)} → ${fmtDate(r.au)}`;
 function ruleText(r) {
   const c = [r.profil != null ? `profil « ${r.profil} »` : null, r.appareil ? `appareil « ${r.appareil} »` : null, r.serie ? `« ${r.serie} »` : null, r.titre ? `titre « ${r.titre} »` : null,
-    r.du || r.au ? (r.du && r.au ? `du ${fmtDate(r.du)} au ${fmtDate(r.au)}` : r.du ? `à partir du ${fmtDate(r.du)}` : `jusqu'au ${fmtDate(r.au)}`) : null,
+    r.du || r.au ? (r.du && r.au ? `du ${fmtDate(r.du)} au ${fmtDate(r.au)}` : r.du ? `à partir du ${fmtDate(r.du)}` : trText("jusqu'au {0}", fmtDate(r.au))) : null,
     r.heures ? `de ${r.heures[0]} h à ${r.heures[1]} h` : null].filter(Boolean);
   return `${SRCN(r.source)} · ${c.join(" · ")}`;
 }
@@ -463,11 +463,11 @@ async function viewPersonnes() {
         h("label", {class: "abo-f"}, h("span", null, "Service"), h("select", {onchange: (x) => { rf.source = x.target.value; rf.appareil = ""; fillDev(); rp(); }}, ...Object.entries(o.sources).map(([k, l]) => h("option", {value: k, selected: k === rf.source}, l)))),
         h("label", {class: "abo-f"}, h("span", null, "Appareil"), devSel),
         h("label", {class: "abo-f"}, h("span", null, "Série, film, artiste ou émission"), inp("serie", "text", {maxlength: 200, placeholder: "facultatif, nom exact"})),
-        h("label", {class: "abo-f"}, h("span", null, "Du"), inp("du", "date")), h("label", {class: "abo-f"}, h("span", null, "Au"), inp("au", "date")),
+        h("label", {class: "abo-f"}, h("span", null, trText("Du")), inp("du", "date")), h("label", {class: "abo-f"}, h("span", null, trText("Au")), inp("au", "date")),
         h("label", {class: "abo-f"}, h("span", null, "Créneau (heures)"), h("span", {class: "qr-h"}, inp("h1", "number", {min: 0, max: 24, placeholder: "de"}), inp("h2", "number", {min: 0, max: 24, placeholder: "à"}))),
         h("label", {class: "abo-f"}, h("span", null, "C'était"), h("select", {onchange: (x) => { rf.personne = x.target.value; rp(); }}, ...ps.map((p) => h("option", {value: p.id, selected: p.id === rf.personne}, p.nom))))),
       rprev, h("div", {class: "pager"}, h("button", {class: "primary", onclick: () => act("regle", {regle: rbody()}, "Règle ajoutée.")}, "Ajouter la règle"))));
-  return [h("div", {class: "us-head"}, h("div", null, h("h2", null, "Qui regarde ?"),
+  return [h("div", {class: "us-head"}, h("div", null, h("h2", null, trText("Qui regarde ?")),
       h("p", {class: "blurb"}, "Un compte partagé mélange plusieurs personnes. Dis à qui correspond chaque profil ou appareil ; le menu « Vue de » montre ensuite les données de chacun, ou de tout le foyer."))),
     h("div", {class: "tags"}, h("span", {class: "pill"}, h("span", {"aria-hidden": "true"}, "⌂ "), "Gardé dans personnes.json, sur cette machine"),
       h("span", {class: "pill"}, "Rien n'est attribué automatiquement"),
@@ -583,13 +583,13 @@ function posChart(p, day) {
 function renderHyp() {
   const m = S.meta, a = m.assumptions, b = $("hyp-body"); b.replaceChildren();
   const tbl = (head, rows) => h("table", {class: "t"}, h("tr", null, ...head.map((x) => h("th", null, x))), ...rows.map((r) => h("tr", null, ...r.map((x) => h("td", null, x)))));
-  b.append(h("h2", null, "Hypothèses du calcul de marge"), h("p", null, "Ces règles sont des valeurs par défaut, modifiables dans config.json. Rien n'est deviné en silence : tout ce qui est ambigu est listé ici."));
+  b.append(h("h2", null, trText("Hypothèses du calcul de marge")), h("p", null, trText("Ces règles sont des valeurs par défaut, modifiables dans config.json. Rien n'est deviné en silence : tout ce qui est ambigu est listé ici.")));
   for (const v of Object.values(a.kinds)) {
     const cats = v.categories.map(([c, s]) => `${c} › ${s || "toutes"}`);
-    b.append(h("h3", null, `${cap(v.label)} — ${v.n_ops} opération${v.n_ops > 1 ? "s" : ""}`), cats.length ? h("ul", null, ...cats.map((c) => h("li", null, c))) : h("div", {class: "empty"}, "aucune catégorie"));
+    b.append(h("h3", null, `${cap(v.label)} — ${v.n_ops} opération${v.n_ops > 1 ? "s" : ""}`), cats.length ? h("ul", null, ...cats.map((c) => h("li", null, c))) : h("div", {class: "empty"}, trText("aucune catégorie")));
   }
   b.append(h("p", null, cap(a.variable_note) + "."), h("p", null, `Entrées « à confirmer » comptées comme revenus : ${a.include_maybe_income ? "oui" : "non"} · virements sortants comptés comme dépenses : ${a.include_external_transfers ? "oui" : "non"} · virements internes non appariés : ${a.transfers_unpaired} · réserve d'épargne : ${a.reserve_active ? "active" : "aucune"}.`));
-  b.append(h("h3", null, "Mois bancaires"), tbl(["Mois", "Complet", "Marge", "Comptes de dépenses", "Opérations", "Revenus détectés", "Charges fixes"], m.months.map((x) => [x.ym, x.complete ? "oui" : "non", x.text, x.n_accounts, x.n_ops, x.n_income_ops, x.n_fixed_ops])));
+  b.append(h("h3", null, trText("Mois bancaires")), tbl(["Mois", trText("Complet"), trText("Marge"), trText("Comptes de dépenses"), trText("Opérations"), trText("Revenus détectés"), trText("Charges fixes")], m.months.map((x) => [x.ym, x.complete ? "oui" : "non", x.text, x.n_accounts, x.n_ops, x.n_income_ops, x.n_fixed_ops])));
   const rec = (r) => { if (!r) return ""; const p = [];
     if (r.auth_rows) p.push(`fait foi sur sa période (${nf(r.auth_rows)} opérations)`);
     if (r.same) p.push(`${nf(r.same)} identiques dans un export plus récent`);
@@ -599,18 +599,18 @@ function renderHyp() {
     if (r.dropped) p.push(`${r.dropped} absentes de la mise à jour : écartées`);
     if (r.kept_missing_account) p.push(`${r.kept_missing_account} conservées (compte absent de la mise à jour)`);
     return p.join(" · "); };
-  b.append(h("h3", null, "Couverture des exports"), h("p", null, "Quand plusieurs exports d'une même source se chevauchent, le plus récent fait foi sur sa période ; les anciens complètent ce qu'il ne couvre pas."),
-    tbl(["Source", "Fichier", "Exporté le", "Du", "Au", "Croisement avec les autres exports", "Note"], m.imports.map((i) => [i.source, i.file, i.export_date || "", i.start, i.end, rec(i.reconciliation), i.note || ""])));
+  b.append(h("h3", null, trText("Couverture des exports")), h("p", null, trText("Quand plusieurs exports d'une même source se chevauchent, le plus récent fait foi sur sa période ; les anciens complètent ce qu'il ne couvre pas.")),
+    tbl([trText("Source"), trText("Fichier"), trText("Exporté le"), trText("Du"), trText("Au"), trText("Croisement avec les autres exports"), trText("Note")], m.imports.map((i) => [i.source, i.file, i.export_date || "", i.start, i.end, rec(i.reconciliation), i.note || ""])));
   const nfp = (m.profiles || {}).netflix;
   if (nfp && nfp.n > 1) b.append(h("p", null, nfp.filtered
     ? `Netflix : ${nf(nfp.n)} profils dans l'export, tous gardés sur cette machine ; ${nf(nfp.hidden_events)} visionnages d'autres profils masqués (réglage netflix_profiles).`
     : `Netflix : ${nf(nfp.n)} profils dans l'export, tous affichés. Pour dire lesquels sont les tiens : écran « Qui regarde ? ».`));
   if (m.superseded_events && Object.keys(m.superseded_events).length) b.append(h("p", null, "Événements remplacés par un export plus récent : " + Object.entries(m.superseded_events).map(([k, v]) => `${k} ${nf(v)}`).join(", ") + "."));
-  b.append(h("h3", null, "Notes"), h("ul", null, ...a.notes.map((n) => h("li", null, n))));
+  b.append(h("h3", null, trText("Notes")), h("ul", null, ...a.notes.map((n) => h("li", null, n))));
 }
 
 // ------------------------------------------------------------------ usages : courbes par divertissement
-const fmtU = (v, unit) => v == null ? "–" : unit === "h" ? fmtMin(Math.round(v * 60)) : (v >= 10 || v === Math.round(v) ? String(Math.round(v)) : v.toFixed(1).replace(".", ","));
+const fmtU = (v, unit) => v == null ? "–" : unit === "h" ? fmtMin(Math.round(v * 60)) : (v >= 10 || v === Math.round(v) ? String(Math.round(v)) : v.toLocaleString(LOCALE, {minimumFractionDigits: 1, maximumFractionDigits: 1}));
 const qtyU = (v, r) => `${fmtU(v, r.unit)} ${r.unit === "h" ? "d'écoute" : r.unit_label}`;
 const EVK = {arret: {sym: "■", label: "Arrêt"}, pause: {sym: "‖", label: "Pause"}, hausse: {sym: "▲", label: "Hausse"}, baisse: {sym: "▼", label: "Baisse"}, pic: {sym: "★", label: "Pic"}, debut: {sym: "●", label: "Début"}, fin: {sym: "┤", label: "Fin des données"}};
 const STATUS_CLS = {hausse: "up", baisse: "down", arret: "stop", stable: "flat", court: "flat", incertain: "flat"};
@@ -618,7 +618,7 @@ const t0 = (d) => new Date(d + "T00:00:00").getTime();
 
 async function viewUsages() {
   const o = S.usage = S.usage || await api("/api/usage"), src = o.sources;
-  if (!src.length) return emptyView("Tes usages, semaine après semaine", "Ajoute un export Spotify, Netflix, YouTube, TikTok, Prime Video ou Uber : une courbe par service montrera quand chaque usage démarre, grimpe, retombe ou s'arrête.");
+  if (!src.length) return emptyView(trText("Tes usages, semaine après semaine"), trText("Ajoute un export Spotify, Netflix, YouTube, TikTok, Prime Video ou Uber : une courbe par service montrera quand chaque usage démarre, grimpe, retombe ou s'arrête."));
   const a = Math.min(...src.map((r) => t0(r.first_cov))), b = Math.max(...src.map((r) => t0(r.last_cov)));
   const MH = 74, charts = [];
   const rows = src.map((r) => {
@@ -633,7 +633,7 @@ async function viewUsages() {
   const list = h("div", {class: "panel us-list"}, timeAxis(a, b), rows, h("div", {class: "us-leg"}, Object.entries(EVK).filter(([k]) => !["debut", "pic", "fin"].includes(k)).map(([k, v]) => h("span", null, h("em", {class: "ev-" + k}, v.sym), v.label)), h("span", {class: "us-hint"}, "Survole les courbes pour comparer une même semaine")));
   usageCursor(list, charts, a, b, MH);
   return [
-    h("h1", null, "Tes usages, semaine après semaine"),
+    h("h1", null, trText("Tes usages, semaine après semaine")),
     h("p", {class: "lead"}, "Une courbe par type de divertissement, sur la même ligne du temps : on voit quand chaque usage démarre, grimpe, retombe ou s'arrête. Chaque courbe a sa propre échelle (son plus haut touche le haut de la ligne). Les zones hachurées ne sont couvertes par aucun export : l'absence de courbe n'y veut rien dire."),
     list,
   ];
@@ -661,7 +661,7 @@ function usageCursor(list, charts, a, b, MH) {
       if (x && x.s != null) { dot.hidden = false; dot.style.left = cx * 100 + "%"; dot.style.top = (6 + (1 - x.s / ymax) * (MH - 10)) + "px"; }
       else dot.hidden = true;
       const evs = evByWeek[i].get(w) || [];
-      const val = !x || x.v == null ? h("span", {class: "m"}, "non couvert") : x.v ? h("b", null, qtyU(x.v, r)) : h("span", {class: "m"}, "rien");
+      const val = !x || x.v == null ? h("span", {class: "m"}, trText("non couvert")) : x.v ? h("b", null, qtyU(x.v, r)) : h("span", {class: "m"}, "rien");
       return h("div", {class: "ut-row"}, srcIcon(r.src, 16), h("span", {class: "ut-l"}, r.label), val,
         ...evs.map((e) => h("div", {class: "ut-ev ev-" + e.kind}, `${EVK[e.kind].sym} ${e.title}`)));
     });
@@ -962,13 +962,13 @@ async function viewFiche(id) {
 // ------------------------------------------------------------------ ajouter un export (dépôt local)
 const A = {sel: null, rows: [], busy: false, cat: null};
 const newLot = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
-const sizeTxt = (n) => (n >= 1 << 30 ? (n / (1 << 30)).toFixed(1).replace(".", ",") + " Go" : n >= 1 << 20 ? Math.round(n / (1 << 20)) + " Mo" : Math.max(1, Math.round(n / 1024)) + " Ko");
+const sizeTxt = (n) => (n >= 1 << 30 ? (n / (1 << 30)).toLocaleString(LOCALE, {minimumFractionDigits: 1, maximumFractionDigits: 1}) + (LANGUAGE === "en" ? " GiB" : " Go") : n >= 1 << 20 ? Math.round(n / (1 << 20)) + (LANGUAGE === "en" ? " MiB" : " Mo") : Math.max(1, Math.round(n / 1024)) + (LANGUAGE === "en" ? " KiB" : " Ko"));
 const post = (url, body, onProgress) => new Promise((ok, ko) => {
   const x = new XMLHttpRequest();
   x.open("POST", url); x.setRequestHeader("X-Rewind", "1");
   if (onProgress) x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
-  x.onload = () => { try { ok(JSON.parse(x.responseText)); } catch (e) { ko(new Error("réponse illisible")); } };
-  x.onerror = () => ko(new Error("serveur local injoignable"));
+  x.onload = () => { try { ok(JSON.parse(x.responseText)); } catch (e) { ko(new Error(trText("réponse illisible"))); } };
+  x.onerror = () => ko(new Error(trText("serveur local injoignable")));
   x.send(body);
 });
 
@@ -977,97 +977,97 @@ const phoneIcon = () => { const s = sv("svg", {viewBox: "0 0 24 24", width: 13, 
 // avec sa propre base, puis la page s'y rend. La démo affiche un lien pour revenir ici.
 const RETOUR = (() => { const p = new URLSearchParams(location.search).get("retour") || ""; return /^\d{2,5}$/.test(p) ? `${location.protocol}//${location.hostname}:${p}/` : null; })();
 function demoTry() {
-  const btn = h("button", {class: "primary"}, "Essayer avec des données fictives"), msg = h("p", {class: "blurb", role: "status"});
+  const btn = h("button", {class: "primary"}, trText("Essayer avec des données fictives")), msg = h("p", {class: "blurb", role: "status"});
   btn.onclick = async () => {
-    btn.disabled = true; msg.textContent = "Préparation de la démo : quelques secondes…";
+    btn.disabled = true; msg.textContent = trText("Préparation de la démo : quelques secondes…");
     try {
       const r = await postJSON("/api/demo", {});
-      location.href = `${r.url}/${location.port ? "?retour=" + location.port : ""}#/`;
-    } catch (e) { msg.textContent = "Impossible de lancer la démo : " + e.message; btn.disabled = false; }
+      location.href = localizedUrl(`${r.url}/${location.port ? "?retour=" + location.port : ""}#/`);
+    } catch (e) { msg.textContent = trText("Impossible de lancer la démo : ") + e.message; btn.disabled = false; }
   };
   return h("div", {class: "panel demo-try"},
-    h("div", null, h("h3", null, "Tes exports ne sont pas encore arrivés ?"),
-      h("p", {class: "blurb"}, "Découvre Rewind avec une personne inventée : deux ans d'écoutes, de séries, de vidéos et de trajets, tous fictifs. La démo s'ouvre à part : tes données n'y sont jamais mélangées.")),
+    h("div", null, h("h3", null, trText("Tes exports ne sont pas encore arrivés ?")),
+      h("p", {class: "blurb"}, trText("Découvre Rewind avec une personne inventée : deux ans d'écoutes, de séries, de vidéos et de trajets, tous fictifs. La démo s'ouvre à part : tes données n'y sont jamais mélangées."))),
     h("div", {class: "demo-act"}, btn, msg));
 }
 function demoBanner() {
   if (!S.meta.demo || document.querySelector(".demo-b")) return;
   document.querySelector(".subbar").after(h("div", {class: "demo-b", role: "note"},
-    h("b", null, "Démo"), h("span", null, "Tout ce que tu vois ici est inventé. Tes vraies données ne sont pas touchées."),
-    RETOUR ? h("a", {href: RETOUR}, "← Revenir à mon Rewind") : null));
+    h("b", null, trText("Démo")), h("span", null, trText("Tout ce que tu vois ici est inventé. Tes vraies données ne sont pas touchées.")),
+    RETOUR ? h("a", {href: localizedUrl(RETOUR)}, trText("← Revenir à mon Rewind")) : null));
 }
 async function viewAdd() {
   A.cat = await api("/api/providers");
   const root = h("div", {class: "add"});
   const draw = () => {
     const empty = !S.home.totals.days;
-    const P = A.cat.providers, sel = P.find((p) => p.key === A.sel), apps = P.filter((p) => p.where === "app");
+    const P = A.cat.providers.map(englishProvider), sel = P.find((p) => p.key === A.sel), apps = P.filter((p) => p.where === "app");
     const tiles = h("div", {class: "prov-grid", role: "group", "aria-label": "Service"}, P.map((p) => {
       const hv = p.have, on = A.sel === p.key;
       return h("button", {class: "prov" + (on ? " on" : ""), style: `--c:${HEX[p.key]}`, "aria-pressed": String(on), onclick: () => { A.sel = on ? null : p.key; draw(); }},
-        p.where === "app" ? h("span", {class: "pwhere", title: "Cet export se demande dans l'application mobile, pas sur le site"}, phoneIcon(), "Appli mobile") : null,
+        p.where === "app" ? h("span", {class: "pwhere", title: trText("Cet export se demande dans l'application mobile, pas sur le site")}, phoneIcon(), trText("Appli mobile")) : null,
         srcIcon(p.key, 44), h("b", null, p.label), h("span", {class: "pw"}, p.what),
-        hv.n_files ? h("span", {class: "pst ok"}, "✓ ", hv.end ? `jusqu'au ${fmtDate(hv.end)}` : "ajouté") : h("span", {class: "pst"}, "Pas encore ajouté"));
+        hv.n_files ? h("span", {class: "pst ok"}, "✓ ", hv.end ? trText("jusqu'au {0}", fmtDate(hv.end)) : trText("ajouté")) : h("span", {class: "pst"}, trText("Pas encore ajouté")));
     }));
-    const input = h("input", {type: "file", multiple: true, accept: A.cat.exts.join(","), class: "sr", "aria-label": "Choisir des fichiers", onchange: (e) => { send([...e.target.files]); e.target.value = ""; }});
+    const input = h("input", {type: "file", multiple: true, accept: A.cat.exts.join(","), class: "sr", "aria-label": trText("Choisir des fichiers"), onchange: (e) => { send([...e.target.files]); e.target.value = ""; }});
     const zone = h("div", {class: "drop" + (A.busy ? " busy" : ""), style: sel ? `--c:${HEX[sel.key]}` : "",
       ondragover: (e) => { e.preventDefault(); zone.classList.add("over"); }, ondragleave: () => zone.classList.remove("over"),
       ondrop: (e) => { e.preventDefault(); zone.classList.remove("over"); send([...e.dataTransfer.files]); }},
       h("div", {class: "drop-ic"}, sel ? srcIcon(sel.key, 56) : P.map((p) => srcIcon(p.key, 30))),
-      h("p", {class: "drop-t"}, sel ? `Dépose ici ${sel.drop}` : "Dépose ici n'importe quel export, zip compris"),
-      h("p", {class: "drop-s"}, sel ? "Tel que tu l'as reçu : inutile de le renommer ou de l'extraire." : "Rewind reconnaît le service d'après le contenu. Choisis un service ci-dessus pour savoir quel fichier demander."),
-      h("button", {class: "primary", disabled: A.busy, onclick: () => input.click()}, A.busy ? "Import en cours…" : "Choisir un fichier"), input,
-      sel ? h("p", {class: "drop-f"}, "Fichiers attendus : ", sel.expects.flatMap((x, i) => [i ? " · " : "", h("code", null, x)])) : h("p", {class: "drop-f"}, "Formats acceptés : ", h("code", null, ".zip"), " ", h("code", null, ".csv"), " ", h("code", null, ".json")));
+      h("p", {class: "drop-t"}, sel ? trText("Dépose ici {0}", sel.drop) : trText("Dépose ici n'importe quel export, zip compris")),
+      h("p", {class: "drop-s"}, sel ? trText("Tel que tu l'as reçu : inutile de le renommer ou de l'extraire.") : trText("Rewind reconnaît le service d'après le contenu. Choisis un service ci-dessus pour savoir quel fichier demander.")),
+      h("button", {class: "primary", disabled: A.busy, onclick: () => input.click()}, A.busy ? trText("Import en cours…") : trText("Choisir un fichier")), input,
+      sel ? h("p", {class: "drop-f"}, trText("Fichiers attendus : "), sel.expects.flatMap((x, i) => [i ? " · " : "", h("code", null, x)])) : h("p", {class: "drop-f"}, trText("Formats acceptés : "), h("code", null, ".zip"), " ", h("code", null, ".csv"), " ", h("code", null, ".json")));
     const zoneOrDemo = S.meta.demo ? h("div", {class: "drop demo-off"},
-      h("p", {class: "drop-t"}, "Ici, c'est la démo : rien ne peut y être ajouté."),
-      h("p", {class: "drop-s"}, "Pour ajouter tes exports, reviens à ton Rewind. Les explications ci-dessus restent valables."),
-      RETOUR ? h("a", {class: "btn-a", href: RETOUR}, "← Revenir à mon Rewind") : null) : zone;
+      h("p", {class: "drop-t"}, trText("Ici, c'est la démo : rien ne peut y être ajouté.")),
+      h("p", {class: "drop-s"}, trText("Pour ajouter tes exports, reviens à ton Rewind. Les explications ci-dessus restent valables.")),
+      RETOUR ? h("a", {class: "btn-a", href: localizedUrl(RETOUR)}, trText("← Revenir à mon Rewind")) : null) : zone;
     const how = sel ? h("div", {class: "panel how"},
-      h("h3", null, `Comment obtenir l'export ${sel.label}`),
+      h("h3", null, trText("Comment obtenir l'export {0}", sel.label)),
       h("ol", null, sel.how.map((x) => h("li", null, x))),
-      h("p", {class: "how-d"}, h("b", null, "Délai : "), sel.delay),
-      sel.where === "app" ? h("p", {class: "how-app"}, phoneIcon(), h("span", null, h("b", null, "À faire sur ton téléphone. "), `La demande se fait dans l'application ${sel.label}, pas sur le site.`)) : null,
-      sel.url ? h("a", {class: "ext", href: sel.url, target: "_blank", rel: "noopener noreferrer"}, `Ouvrir la page ${sel.label} ↗`) : null,
+      h("p", {class: "how-d"}, h("b", null, trText("Délai : ")), sel.delay),
+      sel.where === "app" ? h("p", {class: "how-app"}, phoneIcon(), h("span", null, h("b", null, trText("À faire sur ton téléphone. ")), trText("La demande se fait dans l'application {0}, pas sur le site.", sel.label))) : null,
+      sel.url ? h("a", {class: "ext", href: sel.url, target: "_blank", rel: "noopener noreferrer"}, trText("Ouvrir la page {0} ↗", sel.label)) : null,
       h("p", {class: "how-n"}, sel.note),
-      sel.have.n_files ? h("p", {class: "how-n"}, `Déjà dans Rewind : du ${fmtDate(sel.have.start)} au ${fmtDate(sel.have.end)}`, sel.have.last_export ? ` (dernier export du ${fmtDate(sel.have.last_export)}).` : ".", " Un export plus récent complète l'ancien, sans doublon.") : null,
-      sel.key === "netflix" && sel.have.n_files && !T10() ? h("p", {class: "how-n"}, "En bonus : ", h("a", {href: "#/top10"}, "compare tes visionnages au Top 10 Netflix public →")) : null) : null;
-    const rows = A.rows.length ? h("div", {class: "panel up-list", "aria-live": "polite"}, h("h3", null, "Fichiers déposés"), A.rows.map(rowNode),
-      !A.busy && A.rows.some((r) => r.status === "importé") ? h("p", {class: "up-done"}, h("a", {href: "#/"}, "Voir ce que ça change →")) : null) : null;
+      sel.have.n_files ? h("p", {class: "how-n"}, trText("Déjà dans Rewind : du {0} au {1}", fmtDate(sel.have.start), fmtDate(sel.have.end)), sel.have.last_export ? trText(" (dernier export du {0}).", fmtDate(sel.have.last_export)) : ".", trText(" Un export plus récent complète l'ancien, sans doublon.")) : null,
+      sel.key === "netflix" && sel.have.n_files && !T10() ? h("p", {class: "how-n"}, trText("En bonus : "), h("a", {href: "#/top10"}, trText("compare tes visionnages au Top 10 Netflix public →"))) : null) : null;
+    const rows = A.rows.length ? h("div", {class: "panel up-list", "aria-live": "polite"}, h("h3", null, trText("Fichiers déposés")), A.rows.map(rowNode),
+      !A.busy && A.rows.some((r) => r.status === "importé") ? h("p", {class: "up-done"}, h("a", {href: "#/"}, trText("Voir ce que ça change →"))) : null) : null;
     root.replaceChildren(
-      h("h1", null, empty ? "Bienvenue dans Rewind" : "Ajouter un export"),
-      h("p", {class: "lead"}, empty ? "Rewind croise les exports de tes services pour te raconter tes journées. Commence par en déposer un : choisis un service pour voir comment demander tes données, puis dépose le fichier reçu."
-        : "Choisis un service pour voir quel fichier demander, puis dépose-le tel que tu l'as reçu. Un export plus récent complète les précédents."),
-      h("p", {class: "local"}, h("span", {class: "lock", "aria-hidden": "true"}, "⌂"), " Les fichiers vont de ton navigateur à ce programme, sur cette machine. Rien n'est envoyé ailleurs."),
+      h("h1", null, empty ? trText("Bienvenue dans Rewind") : trText("Ajouter un export")),
+      h("p", {class: "lead"}, empty ? trText("Rewind croise les exports de tes services pour te raconter tes journées. Commence par en déposer un : choisis un service pour voir comment demander tes données, puis dépose le fichier reçu.")
+        : trText("Choisis un service pour voir quel fichier demander, puis dépose-le tel que tu l'as reçu. Un export plus récent complète les précédents.")),
+      h("p", {class: "local"}, h("span", {class: "lock", "aria-hidden": "true"}, "⌂"), trText(" Les fichiers vont de ton navigateur à ce programme, sur cette machine. Rien n'est envoyé ailleurs.")),
       ...(empty && S.meta.demo_dispo ? [demoTry()] : []),
-      tiles, apps.length ? h("p", {class: "where-note"}, "Presque tous les exports se demandent sur le site du service. ", h("span", {class: "pwhere"}, phoneIcon(), "Appli mobile"),
-        ` : ${apps.map((p) => p.label).join(" et ")} se ${apps.length > 1 ? "demandent" : "demande"} depuis l'application, sur ton téléphone.`) : null,
+      tiles, apps.length ? h("p", {class: "where-note"}, trText("Presque tous les exports se demandent sur le site du service. "), h("span", {class: "pwhere"}, phoneIcon(), trText("Appli mobile")),
+        LANGUAGE === "en" ? `: request ${apps.map((p) => p.label).join(" and ")} in the mobile app on your phone.` : ` : ${apps.map((p) => p.label).join(" et ")} se ${apps.length > 1 ? "demandent" : "demande"} depuis l'application, sur ton téléphone.`) : null,
       h("div", {class: "add-cols" + (sel ? "" : " solo")}, zoneOrDemo, how), ...(rows ? [rows] : []));
   };
   const rowNode = (r) => h("div", {class: "up st-" + r.cls},
     r.provider ? srcIcon(r.provider, 28) : h("span", {class: "up-q", "aria-hidden": "true"}, "?"),
     h("div", {class: "up-m"}, h("b", null, r.file), h("span", null, r.text)),
-    r.cls === "send" ? h("span", {class: "bar", role: "progressbar", "aria-valuenow": Math.round(r.p * 100), "aria-valuemin": 0, "aria-valuemax": 100}, h("i", {style: `width:${Math.round(r.p * 100)}%`})) : h("span", {class: "pill"}, r.status));
+    r.cls === "send" ? h("span", {class: "bar", role: "progressbar", "aria-valuenow": Math.round(r.p * 100), "aria-valuemin": 0, "aria-valuemax": 100}, h("i", {style: `width:${Math.round(r.p * 100)}%`})) : h("span", {class: "pill"}, trText(r.status)));
   async function send(files) {
     if (A.busy || !files.length) return;
-    A.busy = true;
+    A.busy = true; $("language").disabled = true;
     const lot = newLot(), mine = files.map((f) => ({file: f.name, f, status: "en attente", cls: "wait", text: sizeTxt(f.size), p: 0}));
     A.rows = [...mine, ...A.rows.filter((r) => r.cls !== "wait" && r.cls !== "send")];
     draw();
     let ready = 0;
     for (const r of mine) {
-      if (r.f.size > A.cat.max_bytes) { Object.assign(r, {status: "refusé", cls: "bad", text: "Fichier trop volumineux (4 Gio au plus)."}); draw(); continue; }
+      if (r.f.size > A.cat.max_bytes) { Object.assign(r, {status: "refusé", cls: "bad", text: trText("Fichier trop volumineux (4 Gio au plus).")}); draw(); continue; }
       Object.assign(r, {status: "envoi", cls: "send"}); draw();
       let last = 0;
       try {
         const res = await post(`/api/upload?lot=${lot}&name=${encodeURIComponent(r.f.name)}${A.sel ? "&provider=" + A.sel : ""}`, r.f, (p) => { r.p = p; if (p - last > 0.04 || p === 1) { last = p; draw(); } });
         if (res.error) throw new Error(res.error);
-        Object.assign(r, {status: res.status, provider: res.provider, text: res.message, safe: res.file, cls: res.status === "prêt" ? "ready" : res.status === "déjà importé" ? "dup" : "bad"});
+        Object.assign(r, {status: res.status, provider: res.provider, text: trText(res.message), safe: res.file, cls: res.status === "prêt" ? "ready" : res.status === "déjà importé" ? "dup" : "bad"});
         if (res.status === "prêt") { ready++; r.status = "reconnu"; }
-      } catch (e) { Object.assign(r, {status: "erreur", cls: "bad", text: "Envoi impossible : " + e.message}); }
+      } catch (e) { Object.assign(r, {status: "erreur", cls: "bad", text: trText("Envoi impossible : ") + e.message}); }
       draw();
     }
     if (ready) {
-      mine.filter((r) => r.cls === "ready").forEach((r) => { r.text = "Rangement et import…"; });
+      mine.filter((r) => r.cls === "ready").forEach((r) => { r.text = trText("Rangement et import…"); });
       draw();
       try {
         const res = await post(`/api/import?lot=${lot}`, "");
@@ -1075,16 +1075,16 @@ async function viewAdd() {
         for (const x of res.files) {
           const r = mine.find((m) => m.cls === "ready" && (m.safe || m.file) === x.file);
           if (!r) continue;
-          const cov = x.coverage && x.coverage[0] ? ` · du ${fmtDate(x.coverage[0])} au ${fmtDate(x.coverage[1])}` : "";
-          Object.assign(r, x.status === "importé" ? {status: "importé", cls: "ok", provider: x.provider, text: `${nf(x.rows)} lignes lues${x.new != null ? `, dont ${nf(x.new)} nouvelles` : ""}${cov}`}
-            : x.status === "rangé" ? {status: "déjà importé", cls: "dup", provider: x.provider, text: "Rangé, mais son contenu était déjà dans Rewind."}
-            : {status: "non reconnu", cls: "bad", text: x.message});
+          const cov = x.coverage && x.coverage[0] ? trText(" · du {0} au {1}", fmtDate(x.coverage[0]), fmtDate(x.coverage[1])) : "";
+          Object.assign(r, x.status === "importé" ? {status: "importé", cls: "ok", provider: x.provider, text: trText("{0} lignes lues{1}{2}", nf(x.rows), x.new != null ? trText(", dont {0} nouvelles", nf(x.new)) : "", cov)}
+            : x.status === "rangé" ? {status: "déjà importé", cls: "dup", provider: x.provider, text: trText("Rangé, mais son contenu était déjà dans Rewind.")}
+            : {status: "non reconnu", cls: "bad", text: trText(x.message)});
         }
         [S.meta, S.frise, S.home, A.cat] = await Promise.all([api("/api/meta"), api("/api/frise"), api("/api/home"), api("/api/providers")]);
         S.day = null; S.t10 = null; S.usage = null; renderHyp(); fillVue(); markEmpty(); $("tab-top10").hidden = !T10();
-      } catch (e) { mine.filter((r) => r.cls === "ready").forEach((r) => Object.assign(r, {status: "erreur", cls: "bad", text: "Import impossible : " + e.message})); }
+      } catch (e) { mine.filter((r) => r.cls === "ready").forEach((r) => Object.assign(r, {status: "erreur", cls: "bad", text: trText("Import impossible : ") + e.message})); }
     }
-    A.busy = false; draw();
+    A.busy = false; $("language").disabled = false; draw();
   }
   draw();
   return [root];
@@ -1109,7 +1109,7 @@ async function route() {
     else if (/^#\/personnes\/?$/.test(hsh)) { nodes = await viewPersonnes(); tab = "qui"; }
     else if (!S.home.totals.days) { location.hash = "#/ajouter"; return; }
     else nodes = viewHome();
-  } catch (e) { nodes = [h("div", {class: "warn"}, "Impossible d'afficher cette page : " + e.message)]; }
+  } catch (e) { nodes = [h("div", {class: "warn"}, trText("Impossible d'afficher cette page : ") + e.message)]; }
   if (seq !== S.seq) return;                // une navigation plus récente (frappe dans la recherche) a déjà la main
   view.replaceChildren(...nodes.filter(Boolean));
   if (tab !== "search" && document.activeElement !== $("q")) $("q").value = "";
@@ -1203,7 +1203,7 @@ async function viewTop10() {
 // ------------------------------------------------------------------ Abonnements : périodes de facturation et coût par contenu
 // Les montants n'arrivent ici que si le réglage abonnements.afficher_montants est actif (contrôlé par « rewind check »).
 const AB = {o: null, form: null, prev: null, timer: null, mode: "contenu", msg: "", open: false, more: false, nCand: 6, find: null};
-const nfx = (x, d) => x.toLocaleString("fr-FR", {minimumFractionDigits: d, maximumFractionDigits: d});
+const nfx = (x, d) => x.toLocaleString(LOCALE, {minimumFractionDigits: d, maximumFractionDigits: d});
 const cur = (dev) => (dev === "EUR" ? "€" : dev);
 const money = (x, dev = "EUR") => x == null ? "–" : `${nfx(x, 2)} ${cur(dev)}`;
 const approx = (x, dev = "EUR") => x == null ? "–" : `≈ ${x >= 10 ? nfx(Math.round(x), 0) : x >= 0.1 ? nfx(x, 2) : nfx(x, 3)} ${cur(dev)}`;
@@ -1463,7 +1463,7 @@ function friseSvg(ps, service, uid, M, an = false) {
     const x = X(t0(p.du)), unk = p.statut === "inconnu" || (M && p.montant == null);
     const free = p.montant === 0;
     const r = sv("rect", {x, y: y0, width: Math.max(1.5, X(t0(p.au) + 864e5) - x - 1.5), height: bh, rx: 3, fill: unk ? "#d7d4cc" : free ? "#fff" : p.statut === "estime" ? `url(#${id})` : col, stroke: free ? col : null, "stroke-dasharray": free ? "4 3" : null, "vector-effect": "non-scaling-stroke"});
-    tipOn(r, `${fmtDate(p.du)} → ${fmtDate(p.au)}`, [M ? [an ? "Par an" : "Par mois", p.montant == null ? "inconnu" : free ? "offert" : money(p.montant, p.devise)] : null, ["Échéances", nf(p.n)], ["Source", unk ? "inconnue" : SRCL[p.source] || p.source],
+    tipOn(r, `${fmtDate(p.du)} → ${fmtDate(p.au)}`, [M ? [an ? "Par an" : "Par mois", p.montant == null ? "inconnu" : free ? "offert" : money(p.montant, p.devise)] : null, ["Échéances", nf(p.n)], [trText("Source"), unk ? "inconnue" : SRCL[p.source] || p.source],
       p.formule ? ["Formule", p.formule] : null, ["Pays", p.pays], p.a_verifier ? "Tarif à vérifier : date ou valeur non confirmée par une source." : null, ...(Array.isArray(p.notes) ? p.notes : [])].filter(Boolean));
     svg.append(r);
     if (M && p.montant != null && (i === 0 || ps[i - 1].montant !== p.montant)) labels.push(h("span", {style: `left:${Math.min(x / 10, 93)}%`}, free ? "offert" : money(p.montant, p.devise) + (an ? " / an" : "")));
@@ -1646,7 +1646,7 @@ function aboForm(o) {
     try {
       const p = AB.prev && !AB.prev.error ? AB.prev : null, nh = p ? (M ? p.hausses.length : p.n_hausses) : 0;
       await postJSON("/api/abonnements/enregistrer", formBody(f, M));
-      AB.msg = `${cap(nom)} ${f.id ? "mis à jour" : "ajouté"}${p ? ` : ${plural(p.n_echeances, "prélèvement reconstitué", "prélèvements reconstitués")}${nh ? `, ${plural(nh, "changement de prix", "changements de prix")}` : ""}.` : "."}`;
+      AB.msg = `${cap(nom)} ${f.id ? "mis à jour" : trText("ajouté")}${p ? ` : ${plural(p.n_echeances, "prélèvement reconstitué", "prélèvements reconstitués")}${nh ? `, ${plural(nh, "changement de prix", "changements de prix")}` : ""}.` : "."}`;
       aboReload(false); window.scrollTo({top: 0, behavior: "smooth"});
     } catch (e) { AB.prev = {error: e.message}; aboReload(); }
   };
@@ -1654,7 +1654,7 @@ function aboForm(o) {
     h("div", {class: "us-head abo-h"}, svcIcon(f.service, svc ? svc.nom : "+", 36),
       h("div", null, h("h2", null, f.id ? `Modifier ${nom}` : svc ? `${nom} : depuis quand ?` : "Un autre abonnement"),
         h("p", {class: "blurb"}, grid ? "La formule et la date suffisent : Rewind retrouve les prix et leurs hausses." : "Pas de tarif public ici : indique ce que tu paies, Rewind fait le reste.")),
-      h("button", {class: "ghost", onclick: () => { AB.open = false; AB.form = null; AB.prev = null; aboReload(); }}, "Fermer")),
+      h("button", {class: "ghost", onclick: () => { AB.open = false; AB.form = null; AB.prev = null; aboReload(); }}, trText("Fermer"))),
     noGrid && svc ? h("div", {class: "warn"}, `Pas de tarif indicatif pour le pays « ${paysNom} » pour ${nom} : Rewind n'emprunte jamais les prix d'un autre pays.${M ? " Saisis ton montant." : ""}`) : null,
     h("div", {class: "abo-grid main"},
       !svc ? field("Nom du service", inp("nom", "text", {maxlength: 60, placeholder: "ex. Canal+"})) : null,
@@ -1724,7 +1724,7 @@ function fillVue() {
   const ps = S.meta.personnes || [], v = S.meta.vue || {id: "moi"}, sel = $("vue");
   if (VUE() !== v.id) localStorage.setItem("rewind.vue", v.id);          // personne supprimée entre-temps : retour à « Moi »
   $("vue-w").hidden = ps.length < 2;
-  sel.replaceChildren(...ps.map((p) => h("option", {value: p.id, selected: p.id === v.id}, p.nom)), h("option", {value: "foyer", selected: v.id === "foyer"}, "Tout le foyer"));
+  sel.replaceChildren(...ps.map((p) => h("option", {value: p.id, selected: p.id === v.id}, p.nom)), h("option", {value: "foyer", selected: v.id === "foyer"}, trText("Tout le foyer")));
   const n = Object.values(v.masques || {}).reduce((a, b) => a + b, 0);
   $("vue-w").title = n ? `${nf(n)} visionnages ou écoutes d'autres personnes masqués dans cette vue` : "";
 }
@@ -1735,6 +1735,19 @@ async function reloadAll() {
 }
 
 async function init() {
+  applyLanguage();
+  $("language").addEventListener("change", (event) => {
+    if (A.busy) {
+      event.target.value = LANGUAGE;
+      return;
+    }
+    const next = event.target.value;
+    if (AB.form && !confirm(LANGUAGE === "en" ? "Reload the page? Unsaved subscription edits will be lost." : "Recharger la page ? Les modifications d’abonnement non enregistrées seront perdues.")) {
+      event.target.value = LANGUAGE;
+      return;
+    }
+    location.href = localizedUrl(location.href, next);
+  });
   [S.meta, S.frise, S.home] = await Promise.all([api("/api/meta"), api("/api/frise"), api("/api/home")]);
   renderHyp(); fillVue(); markEmpty(); demoBanner();
   $("vue").addEventListener("change", (x) => { localStorage.setItem("rewind.vue", x.target.value); reloadAll(); });
@@ -1746,4 +1759,4 @@ async function init() {
   window.addEventListener("hashchange", route);
   route();
 }
-init().catch((e) => notice("Erreur : " + e.message));
+init().catch((e) => notice(trText("Erreur : ") + e.message));

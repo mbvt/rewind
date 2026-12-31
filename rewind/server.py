@@ -47,15 +47,16 @@ def get_model(cfg, vue=None):
 
 
 def route(model, path, q):
+    lang = "en" if q.get("lang") == ["en"] else "fr"
     if path == "/api/meta":
         cfg = getattr(model, "cfg", {})
         return {**model.meta(), "demo": bool(cfg.get("demo")), "demo_dispo": demo_disponible(cfg)}
     if path == "/api/frise":
         return model.frise()
     if path == "/api/day":
-        return model.day(q["date"][0])
+        return model.day(q["date"][0], lang=lang)
     if path == "/api/home":
-        return model.home()
+        return model.home(lang=lang)
     if path == "/api/providers":
         from . import depot
         return depot.catalogue(model)
@@ -67,9 +68,9 @@ def route(model, path, q):
     if path == "/api/abonnements":
         return model.abonnements().overview()
     if path == "/api/recap":
-        return model.recap(int(q["year"][0]))
+        return model.recap(int(q["year"][0]), lang=lang)
     if path == "/api/top":
-        return model.top(int(q["year"][0]))
+        return model.top(int(q["year"][0]), lang=lang)
     if path == "/api/random":
         return model.rich_random((q.get("date") or [None])[0])
     if path == "/api/personnes":

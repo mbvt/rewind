@@ -100,7 +100,7 @@ class Model:
         self._counts()
         self.stats_day = insights.day_stats(self)
         self.days_sorted = sorted(self.stats_day)
-        self._home = None
+        self._home = {}
         self.usage = Usage(self)
         # Top 10 Netflix : classement public par pays, rapproché localement de chaque visionnage
         self.top10 = Top10(cfg, top10_rows, [e for lst in self.events.values() for e in lst if e["source"] == "netflix"], clean)
@@ -322,7 +322,7 @@ class Model:
                 "du": min((e["date"] for e in hit), default=None), "au": max((e["date"] for e in hit), default=None)}
 
     # ------------------------------------------------------------ API : un jour
-    def day(self, date):
+    def day(self, date, lang="fr"):
         dt.date.fromisoformat(date)
         timed, anyday, types = [], [], {}
         # --- dépenses (Bankin') : précision jour uniquement
@@ -387,48 +387,51 @@ class Model:
             "types": [{"key": k, "label": v} for k, v in sorted(types.items())],
             "position": pos,
             "prev_month_date": prev_month_same_day(date),
-            "summary": insights.parts(st) if st else [],
-            "tags": self._tags(date),
+            "summary": insights.parts(st, lang) if st else [],
+            "tags": self._tags(date, lang),
             "strip": self._strip(timed),
             "neighbors": self._neighbors(date),
-            "similar": self.similar(date),
+            "similar": self.similar(date, lang=lang),
         }
 
     # ------------------------------------------------------------ exploration
-    def home(self, today=None):
+    def home(self, today=None, lang="fr"):
         today = today or dt.date.today().isoformat()
-        if self._home is None or self._home[0] != today:
-            sections = insights.build(self, self.stats_day, today)
+        lang = "en" if lang == "en" else "fr"
+        cached = self._home.get(lang)
+        if cached is None or cached[0] != today:
+            sections = insights.build(self, self.stats_day, today, lang)
             tags = defaultdict(list)
             for sec in sections:
                 for c in sec["cards"]:
                     if sec["key"] not in ("today", "rich"):
                         tags[c["date"]].append(f"{c['kicker']} · {c['title']}")
             rich = sum(1 for s in self.stats_day.values() if len(s["sources"]) >= 3)
-            self._home = (today, {
+            cached = (today, {
                 "today": today, "sections": sections,
                 "totals": {"days": len(self.stats_day), "rich_days": rich,
                            "first": self.days_sorted[0] if self.days_sorted else None,
                            "last": self.days_sorted[-1] if self.days_sorted else None},
             }, dict(tags))
-        return self._home[1]
+            self._home[lang] = cached
+        return cached[1]
 
-    def _tags(self, date):
-        self.home()
-        return self._home[2].get(date, [])
+    def _tags(self, date, lang="fr"):
+        self.home(lang=lang)
+        return self._home[lang][2].get(date, [])
 
-    def recap(self, year):
+    def recap(self, year, lang="fr"):
         """Récap léger de chaque journée d'une année (pour l'infobulle du calendrier)."""
         y = str(year)
-        return {d: insights.parts(st)
+        return {d: insights.parts(st, lang)
                 for d, st in self.stats_day.items() if d[:4] == y}
 
-    def top(self, year, n=8):
+    def top(self, year, n=8, lang="fr"):
         """Les journées les plus riches d'une année."""
         c = sorted((s for d, s in self.stats_day.items() if d[:4] == str(year)), key=lambda s: -s["score"])[:n]
-        return {"year": str(year), "cards": [insights.day_card(s) for s in c]}
+        return {"year": str(year), "cards": [insights.day_card(s, lang=lang) for s in c]}
 
-    def similar(self, date, n=3):
+    def similar(self, date, n=3, lang="fr"):
         """Journées au même profil de sources, les plus riches d'abord, hors voisinage immédiat."""
         st = self.stats_day.get(date)
         if not st:
@@ -441,7 +444,7 @@ class Model:
             if s["date"][:7] in months:
                 continue
             months.add(s["date"][:7])
-            out.append(insights.day_card(s))
+            out.append(insights.day_card(s, lang=lang))
             if len(out) == n:
                 break
         return out

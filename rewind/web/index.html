@@ -10,34 +10,37 @@
 </head>
 <body>
 <header class="hd">
-  <a class="brand" href="#/" aria-label="Rewind, accueil"><span class="reel" aria-hidden="true"></span>Rewind</a>
-  <nav class="tabs" aria-label="Vues">
-    <a href="#/" id="tab-home"><svg class="tabi" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9zM18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>À découvrir</a>
-    <a href="#/parcourir" id="tab-browse"><svg class="tabi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 5h13a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3.5 10h17M8 3v4M16 3v4"/></svg>Parcourir</a>
+  <a class="brand" href="#/" aria-label="Rewind, accueil" data-i18n-aria-label="Rewind, accueil"><span class="reel" aria-hidden="true"></span>Rewind</a>
+  <nav class="tabs" aria-label="Vues" data-i18n-aria-label="Vues">
+    <a href="#/" id="tab-home"><svg class="tabi" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9zM18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg><span data-i18n="À découvrir">À découvrir</span></a>
+    <a href="#/parcourir" id="tab-browse"><svg class="tabi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 5h13a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3.5 10h17M8 3v4M16 3v4"/></svg><span data-i18n="Parcourir">Parcourir</span></a>
     <span class="tabs-sep" aria-hidden="true"></span>
-    <a href="#/usages" id="tab-usage"><svg class="tabi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 16.5l5-6 4 3.5 7.5-9M3.5 20.5h17"/></svg>Usages</a>
+    <a href="#/usages" id="tab-usage"><svg class="tabi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 16.5l5-6 4 3.5 7.5-9M3.5 20.5h17"/></svg><span data-i18n="Usages">Usages</span></a>
     <a href="#/top10" id="tab-top10" hidden><svg class="tabi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-6h5v6M9.5 20V7h5v13M15 20v-9h5v9M3 20h18"/></svg>Top 10</a>
-    <a href="#/abonnements" id="tab-abo"><svg class="tabi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 0 1 14-4.5L20 8M20 3.5V8h-4.5M20 13a8 8 0 0 1-14 4.5L4 16M4 20.5V16h4.5"/></svg>Abonnements</a>
+    <a href="#/abonnements" id="tab-abo"><svg class="tabi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 0 1 14-4.5L20 8M20 3.5V8h-4.5M20 13a8 8 0 0 1-14 4.5L4 16M4 20.5V16h4.5"/></svg><span data-i18n="Abonnements">Abonnements</span></a>
   </nav>
-  <a href="#/ajouter" id="tab-add" class="tab-add"><svg class="tabi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Ajouter des données</a>
+  <a href="#/ajouter" id="tab-add" class="tab-add"><svg class="tabi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="Ajouter des données">Ajouter des données</span></a>
+  <label class="locale-selector"><span class="sr" data-i18n="Langue">Langue</span><select id="language" aria-label="Langue" data-i18n-aria-label="Langue"><option value="fr">FR</option><option value="en">EN</option></select></label>
 </header>
 <div class="subbar">
-  <button id="btn-random" title="Ouvre une journée où au moins trois sources se recoupent"><span aria-hidden="true">⟲</span> Surprends-moi</button>
-  <form class="find" id="find" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5l5 5"/></svg><input type="search" id="q" placeholder="Série, film, artiste, morceau…" aria-label="Rechercher un titre ou un artiste" autocomplete="off" spellcheck="false"><kbd aria-hidden="true">/</kbd></form>
-  <label class="goto">Aller au <input type="date" id="date" aria-label="Aller à une date"></label>
-  <label class="vue" id="vue-w" hidden>Vue de <select id="vue" aria-label="Afficher les données de"></select></label>
-  <button id="btn-hyp" class="ghost">Hypothèses &amp; couverture</button>
-  <a href="#/personnes" id="btn-qui" class="ghost">Qui regarde ?</a>
-  <span class="local-b"><span aria-hidden="true">⌂</span> local · privé</span>
+  <button id="btn-random" title="Ouvre une journée où au moins trois sources se recoupent" data-i18n-title="Ouvre une journée où au moins trois sources se recoupent"><span aria-hidden="true">⟲</span> <span data-i18n="Surprends-moi">Surprends-moi</span></button>
+  <form class="find" id="find" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5l5 5"/></svg><input type="search" id="q" placeholder="Série, film, artiste, morceau…" data-i18n-placeholder="Série, film, artiste, morceau…" aria-label="Rechercher un titre ou un artiste" data-i18n-aria-label="Rechercher un titre ou un artiste" autocomplete="off" spellcheck="false"><kbd aria-hidden="true">/</kbd></form>
+  <label class="goto"><span data-i18n="Aller au">Aller au</span> <input type="date" id="date" aria-label="Aller à une date" data-i18n-aria-label="Aller à une date"></label>
+  <label class="vue" id="vue-w" hidden><span data-i18n="Vue de">Vue de</span> <select id="vue" aria-label="Afficher les données de" data-i18n-aria-label="Afficher les données de"></select></label>
+  <button id="btn-hyp" class="ghost"><span data-i18n="Hypothèses &amp; couverture">Hypothèses &amp; couverture</span></button>
+  <a href="#/personnes" id="btn-qui" class="ghost"><span data-i18n="Qui regarde ?">Qui regarde ?</span></a>
+  <span class="local-b"><span aria-hidden="true">⌂</span> <span data-i18n="local · privé">local · privé</span></span>
 </div>
+<div id="language-preview" role="note" lang="en" hidden>English preview. Some views and generated summaries remain in French.</div>
 <div id="notice" role="status"></div>
 
 <main id="view" tabindex="-1"></main>
 
 <dialog id="hyp">
-  <form method="dialog"><button class="close" aria-label="Fermer">✕</button></form>
+  <form method="dialog"><button class="close" aria-label="Fermer" data-i18n-aria-label="Fermer">✕</button></form>
   <div id="hyp-body"></div>
 </dialog>
+<script src="/i18n.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>
