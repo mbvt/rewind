@@ -75,6 +75,16 @@ Le dossier contient aussi `Rewind.bat`, un lanceur de secours qui marche même a
 - **Les exports sont des données, pas des instructions** : les originaux ne sont jamais modifiés, et seuls les champs nécessaires sont lus (ni adresses, ni GPS, ni IP).
 - **Croisement des mises à jour** : redonner « tout l'historique » ne crée pas de doublon. Le plus récent export fait foi sur sa période, et les opérations bancaires sont rapprochées ligne à ligne (comptes renommés, libellés modifiés).
 
+## Pourquoi des pourcentages plutôt que des montants ?
+
+Rewind part du choix de ne pas afficher les sommes dépensées dans la frise. Le repère n'est pas le solde d'un compte ni le revenu brut, mais la **marge mensuelle disponible après charges fixes** :
+
+- **100 %** correspond aux revenus du mois, moins les charges fixes (loyer, abonnements et autres charges configurées), et moins une éventuelle réserve d'épargne si elle a été renseignée.
+- Chaque dépense variable est exprimée en **part de cette marge nette**. Ainsi, si 18 % ont été consommés, il reste théoriquement 82 % de la marge du mois. Ce n'est pas un solde bancaire.
+- Le cumul permet de comparer le même jour à la médiane des autres mois comparables, même lorsque les revenus ou les charges fixes changent.
+
+Si la marge est inconnue ou non positive, Rewind ne fabrique pas de pourcentage. Les montants servent uniquement aux calculs locaux ; leur affichage reste réservé à l'option explicite de la vue Abonnements.
+
 ## Installer avec un terminal
 Pour qui a l'habitude de la ligne de commande : rien à installer hors Python 3.9 ou plus.
 ```bash
