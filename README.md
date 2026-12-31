@@ -73,7 +73,7 @@ Le dossier contient aussi `Rewind.bat`, un lanceur de secours qui marche même a
 
 ### Langue de l’interface
 
-Dans les versions bilingues, le sélecteur **FR / EN** dans l’en-tête conserve le choix dans le navigateur, sans changer les exports, la base ni le fuseau horaire. Les textes de l’interface et les explications générées par Rewind sont traduites localement. Les titres, artistes, profils, libellés bancaires et autres données originales sont conservés tels quels. Les anciennes versions peuvent ne pas encore disposer du sélecteur.
+Depuis Rewind 0.14.0, le sélecteur **FR / EN** dans l’en-tête conserve le choix dans le navigateur, sans changer les exports, la base ni le fuseau horaire. Les textes de l’interface et les explications générées par Rewind sont traduites localement. Les titres, artistes, profils, libellés bancaires et autres données originales sont conservés tels quels. Les versions antérieures à 0.14.0 ne disposent pas du sélecteur.
 
 ## Principes
 - **Local** : Python standard (≥ 3.9) et JavaScript sans dépendance. Le serveur n'écoute que sur `127.0.0.1`. Pour un serveur à soi, voir [`docs/HEBERGEMENT_1.1.0.md`](docs/HEBERGEMENT_1.1.0.md). Aucun LLM, aucun identifiant bancaire, aucun service externe.

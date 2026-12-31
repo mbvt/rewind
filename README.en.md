@@ -79,7 +79,7 @@ This is the latest published version. See [Releases](https://github.com/mbvt/rew
 
 ## Interface language
 
-In bilingual versions, choose **FR / EN** in the header. Rewind remembers the choice in the browser; it translates interface text and generated explanations locally, without changing your exports, database, time zone, titles, artists, transaction descriptions or personal labels. Older versions may not include the selector.
+Starting with Rewind 0.14.0, choose **FR / EN** in the header. Rewind remembers the choice in the browser; it translates interface text and generated explanations locally, without changing your exports, database, time zone, titles, artists, transaction descriptions or personal labels. Versions before 0.14.0 do not include the selector.
 
 ## Principles
 
