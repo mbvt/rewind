@@ -368,7 +368,11 @@ class TestInsights(Base):
         date = "2023-01-12"
         fr_day = route(mod, "/api/day", {"date": [date]})
         en_day = route(mod, "/api/day", {"date": [date], "lang": ["en"]})
-        self.assertEqual(fr_day["any_day"], en_day["any_day"])
+        self.assertEqual(
+            [{k:v for k,v in e.items() if k != "bank_kind_label"} for e in fr_day["any_day"]],
+            [{k:v for k,v in e.items() if k != "bank_kind_label"} for e in en_day["any_day"]])
+        self.assertEqual(en_day["any_day"][0]["bank_kind_label"], "variable expense")
+        self.assertEqual(fr_day["any_day"][0]["bank_kind_label"], "dépense variable")
         self.assertEqual(fr_day["coverage"], en_day["coverage"])
         self.assertIn("expense", en_day["summary"][0]["text"])
         self.assertIn("dépense", fr_day["summary"][0]["text"])
@@ -377,6 +381,28 @@ class TestInsights(Base):
         blob = json.dumps([en, en_day, route(mod, "/api/top", {"year": ["2023"], "lang": ["en"]})], ensure_ascii=False)
         for amount in ("2000", "800", "60.0", "30.0", "€"):
             self.assertNotIn(amount, blob)
+
+
+class TestLocaleIsolation(unittest.TestCase):
+    def test_locale_nested_and_parallel(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from rewind.i18n import localize, tr, import_note
+        barrier = Barrier(2)
+        def request(lang):
+            with localize(lang):
+                barrier.wait(timeout=5)
+                result = tr("Jour", "Day")
+                with localize("invalid"):
+                    self.assertEqual(tr("Jour", "Day"), "Jour")
+                self.assertEqual(tr("Jour", "Day"), result)
+            self.assertEqual(tr("Jour", "Day"), "Jour")
+            return result
+        with ThreadPoolExecutor(2) as pool:
+            self.assertEqual(list(pool.map(request, ["en", "fr"])), ["Day", "Jour"])
+        with localize("en"):
+            self.assertEqual(import_note("une ligne par article"), "one row per item")
+            self.assertEqual(import_note("Mon fichier original.csv"), "Mon fichier original.csv")
 
 
 class TestUsages(Base):

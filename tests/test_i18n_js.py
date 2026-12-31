@@ -41,6 +41,17 @@ run("http://127.0.0.1:8765/?lang=fr",'if(LANGUAGE!=="fr") throw Error("Return to
         subprocess.run(["node", "-e", script], cwd=ROOT, check=True)
 
     @unittest.skipUnless(shutil.which("node"), "Node is optional")
+    def test_remaining_net_margin(self):
+        script = r"""
+const assert = require("node:assert/strict");
+const vm = require("node:vm"), fs = require("node:fs");
+const ctx = vm.createContext({URL, location:{href:"http://localhost/?lang=en"}, document:{documentElement:{}}});
+vm.runInContext(fs.readFileSync("rewind/web/i18n.js", "utf8"),ctx);
+vm.runInContext(`if(remainingMargin("ok",0.25)!==0.75 || remainingMargin("ok",1)!==0 || remainingMargin("ok",1.25)!==-0.25 || remainingMargin("ok",-0.25)!==1.25 || remainingMargin("nulle",0.25)!==null || remainingMargin("sans_donnees",0.25)!==null || remainingMargin("ok",null)!==null || remainingMargin("ok",NaN)!==null) throw Error("Net margin semantics");`,ctx);
+"""
+        subprocess.run(["node", "-e", script], cwd=ROOT, check=True)
+
+    @unittest.skipUnless(shutil.which("node"), "Node is optional")
     def test_syntax(self):
         for name in ("i18n.js", "app.js"):
             subprocess.run(["node", "--check", str(ROOT / "rewind/web" / name)], check=True)

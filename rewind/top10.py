@@ -20,6 +20,8 @@ Quatre états par visionnage :
 """
 from __future__ import annotations
 
+from .i18n import tr, is_en
+
 import csv
 import datetime as dt
 import hashlib
@@ -44,7 +46,15 @@ BASE_ALIASES = Path(__file__).resolve().parent / "top10_alias_base.json"
 
 
 def pays_nom(code):
-    return PAYS.get(code, code)
+    return tr(PAYS.get(code, code), {
+        "FR":"France", "ES":"Spain", "BE":"Belgium", "CH":"Switzerland", "IT":"Italy", "PT":"Portugal",
+        "DE":"Germany", "GB":"United Kingdom", "IE":"Ireland", "NL":"Netherlands", "US":"United States", "CA":"Canada",
+        "MA":"Morocco", "MX":"Mexico", "AR":"Argentina", "BR":"Brazil", "JP":"Japan"
+    }.get(code, code))
+
+
+def state_labels():
+    return tr(STATES, {"top":"in the Top 10", "hors":"outside the Top 10", "a_verifier":"title or season to check", "non_couverte":"uncovered week"})
 
 
 def week_end(d: dt.date) -> dt.date:
@@ -113,7 +123,7 @@ def archive_season(show, season_title):
 def season_label(season):
     if season is None:
         return ""
-    return f"saison {season}" if isinstance(season, int) else "saison nommée"
+    return tr(f"saison {season}", f"season {season}") if isinstance(season, int) else tr("saison nommée", "named season")
 
 
 # ------------------------------------------------------------------ lecture et import du fichier public
@@ -209,7 +219,7 @@ def download(dest_dir, url=URL, opener=None, today=None):
         data = r.read()
     first = data[:400].decode("utf-8-sig", errors="replace").splitlines()[0] if data else ""
     if "country_iso2" not in first or "weekly_rank" not in first:
-        raise ValueError("le fichier reçu ne ressemble pas au classement attendu (en-tête inattendu)")
+        raise ValueError(tr("le fichier reçu ne ressemble pas au classement attendu (en-tête inattendu)", "the received file does not look like the expected ranking (unexpected header)"))
     dest_dir = Path(dest_dir)
     dest_dir.mkdir(parents=True, exist_ok=True)
     out = dest_dir / f"{(today or dt.date.today()).isoformat()}_all-weeks-countries.tsv"
@@ -378,8 +388,8 @@ class Top10:
             films = self.names["films"].get(norm(title), set())   # « Film: Volume 2 » est un film, pas une saison
             if not cands and len(films) == 1 and not has:
                 return "films", next(iter(films)), None, None
-            return None, None, None, ("plusieurs séries portent ce nom" if cands else
-                                      "série introuvable dans l'archive (titre traduit ? ajoute un alias)")
+            return None, None, None, (tr("plusieurs séries portent ce nom", "several series have this name") if cands else
+                                      tr("série introuvable dans l'archive (titre traduit ? ajoute un alias)", "series not found in the archive (translated title? add an alias)"))
         parts = p["parts"]
         cands = set()
         # 1) le titre entier : un film (ou une série dont le nom seul est le titre vu)
@@ -393,7 +403,7 @@ class Top10:
             cands_s = self.names["series"].get(norm(a.get("titre")), set())
             if len(cands_s) == 1:
                 return "series", next(iter(cands_s)), season, None
-            return None, None, None, "alias vers une série introuvable dans l'archive"
+            return None, None, None, tr("alias vers une série introuvable dans l'archive", "alias points to a series missing from the archive")
         full = a if has else ": ".join(parts)
         cands |= {("films", t) for t in self.names["films"].get(norm(full), ())}
         cands |= {("series", t) for t in self.names["series"].get(norm(full), ())}
@@ -411,9 +421,9 @@ class Top10:
             return cat, show, None, None
         if len(cands) > 1:
             kinds = {c for c, _ in cands}
-            return None, None, None, ("film ou série ? les deux existent sous ce nom" if len(kinds) > 1 else
-                                      "plusieurs titres correspondent")
-        return None, None, None, "titre introuvable dans l'archive (titre traduit ? ajoute un alias)"
+            return None, None, None, (tr("film ou série ? les deux existent sous ce nom", "film or series? both exist with this name") if len(kinds) > 1 else
+                                      tr("plusieurs titres correspondent", "several titles match"))
+        return None, None, None, tr("titre introuvable dans l'archive (titre traduit ? ajoute un alias)", "title not found in the archive (translated title? add an alias)")
 
     def match(self, title, date, country):
         d = dt.date.fromisoformat(date)
@@ -423,13 +433,13 @@ class Top10:
                 "rank": None, "note": ""}
         cats = [cat] if cat else ["films", "series"]
         if country not in self.range:
-            return base | {"state": "non_couverte", "note": f"classement {pays_nom(country)} non importé"}
+            return base | {"state": "non_couverte", "note": tr(f"classement {pays_nom(country)} non importé", f"{pays_nom(country)} ranking not imported")}
         if not all(week in self.weeks.get((country, c), ()) for c in cats):
             lo, hi = self.range[country]
-            why_w = ("pas encore publiée" if week > hi else "avant le début de l'archive" if week < lo else "absente de l'archive")
-            return base | {"state": "non_couverte", "note": f"semaine {why_w}"}
+            why_w = (tr("pas encore publiée", "not yet published") if week > hi else tr("avant le début de l'archive", "before the archive begins") if week < lo else tr("absente de l'archive", "missing from the archive"))
+            return base | {"state": "non_couverte", "note": tr(f"semaine {why_w}", f"week {why_w}")}
         if why == "jamais_classe":
-            return base | {"state": "hors", "note": "déclaré « jamais classé » dans les alias"}
+            return base | {"state": "hors", "note": tr("déclaré « jamais classé » dans les alias", "declared never ranked in aliases")}
         if why:
             return base | {"state": "a_verifier", "note": why}
         if cat == "films":
@@ -441,17 +451,17 @@ class Top10:
                 return base | {"state": "hors"}
             if not self.numbered.get(show) and all(x[1] is None for x in entries):
                 return base | {"state": "top", "rank": min(x[2] for x in entries)}
-            return base | {"state": "a_verifier", "note": "saison non identifiée alors que la série était classée cette semaine"}
+            return base | {"state": "a_verifier", "note": tr("saison non identifiée alors que la série était classée cette semaine", "season unidentified although the series was ranked that week")}
         same = [x for x in entries if x[1] == season]
         if same:
             return base | {"state": "top", "rank": min(x[2] for x in same)}
         if entries and all(x[1] is None for x in entries):
             if not self.numbered.get(show):
                 return base | {"state": "top", "rank": min(x[2] for x in entries)}
-            return base | {"state": "a_verifier", "note": "la série était classée sans précision de saison"}
+            return base | {"state": "a_verifier", "note": tr("la série était classée sans précision de saison", "series ranked without a season specified")}
         if entries:
             o = min(entries, key=lambda x: x[2])
-            return base | {"state": "hors", "note": f"une autre saison était classée : {o[3] or o[0]} (nº {o[2]})"}
+            return base | {"state": "hors", "note": tr(f"une autre saison était classée : {o[3] or o[0]} (nº {o[2]})", f"another season was ranked: {o[3] or o[0]} (No. {o[2]})")}
         return base | {"state": "hors"}
 
     # ------------------------------------------------------------------ API
@@ -459,10 +469,10 @@ class Top10:
         m = self.by_uid.get(uid)
         if not m:
             return None
-        out = {"state": m["state"], "state_label": STATES[m["state"]], "country": pays_nom(m["country"]), "note": m["note"]}
+        out = {"state": m["state"], "state_label": state_labels()[m["state"]], "country": pays_nom(m["country"]), "note": m["note"]}
         if m["state"] == "top":
             out["rank"] = m["rank"]
-            out["label"] = f"Nº {m['rank']} · Top 10 Netflix {pays_nom(m['country'])} cette semaine"
+            out["label"] = tr(f"Nº {m['rank']} · Top 10 Netflix {pays_nom(m['country'])} cette semaine", f"No. {m['rank']} · Netflix Top 10 {pays_nom(m['country'])} that week")
         return out
 
     @staticmethod
@@ -488,7 +498,7 @@ class Top10:
             if not m["show"] or m["state"] == "a_verifier":
                 continue
             if m["category"] == "series" and m["season"] is None and self.numbered.get(m["show"]):
-                undecided[("saison non identifiée", m["show"], None, m["country"])] += 1
+                undecided[(tr("saison non identifiée", "season unidentified"), m["show"], None, m["country"])] += 1
                 continue
             groups[(m["country"], m["category"], m["show"], m["season"])].append(m)
         before, after, never = [], 0, 0
@@ -502,12 +512,12 @@ class Top10:
                 continue
             if entry is None:
                 if first_view > hi:
-                    undecided[("visionnage plus récent que la dernière semaine publiée", show, season, c)] += len(lst)
+                    undecided[(tr("visionnage plus récent que la dernière semaine publiée", "viewing after the latest published week"), show, season, c)] += len(lst)
                 else:
                     never += 1                              # jamais entré dans ce Top 10 sur la période de l'archive
                 continue
             if first_view < lo:
-                undecided[("visionnage antérieur au début de l'archive", show, season, c)] += len(lst)
+                undecided[(tr("visionnage antérieur au début de l'archive", "viewing before the archive begins"), show, season, c)] += len(lst)
                 continue
             if entry == lo:
                 after += 1                                 # entré au plus tard au début de l'archive : déjà classé
@@ -542,12 +552,12 @@ class Top10:
         return {
             "available": self.available,
             "countries": [{"code": c, "name": pays_nom(c), "first_week": lo, "last_week": hi} for c, (lo, hi) in sorted(self.range.items())],
-            "rule": ("Pays d'un visionnage : celui indiqué par l'export Netflix, sinon la période déclarée dans la configuration, "
-                     f"sinon {pays_nom(self.default)}."),
+            "rule": tr(("Pays d'un visionnage : celui indiqué par l'export Netflix, sinon la période déclarée dans la configuration, "
+                     f"sinon {pays_nom(self.default)}."), f"Viewing country: Netflix export country, otherwise the date range in configuration, otherwise {pays_nom(self.default)}."),
             "periods": [{"from": a, "to": b, "country": pays_nom(p)} for a, b, p in self.periods],
             "totals": self._count(self.views),
             "months": self.months(),
             "before_entry": self.before_entry(),
             "to_check": checks, "to_check_total": n_check,
-            "states": STATES,
+            "states": state_labels(),
         }

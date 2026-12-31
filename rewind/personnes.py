@@ -17,6 +17,8 @@ sans réimport. « netflix_profiles » (config.json) reste compris : un profil q
 """
 from __future__ import annotations
 
+from .i18n import tr, is_en
+
 import copy
 import json
 import re
@@ -55,7 +57,7 @@ def charger(cfg) -> dict:
     try:
         raw = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        raise ValueError(f"{p.name} illisible : corrige-le ou supprime-le")
+        raise ValueError(tr(f"{p.name} illisible : corrige-le ou supprime-le", f"{p.name} unreadable: correct or delete it"))
     return valider(raw)
 
 
@@ -68,59 +70,59 @@ def _texte(v, quoi, n=80):
     if v is None or v == "":
         return None
     if not isinstance(v, str) or len(v) > n or any(ord(c) < 32 for c in v):
-        raise ValueError(f"{quoi} : texte de {n} caractères au plus")
+        raise ValueError(tr(f"{quoi} : texte de {n} caractères au plus", f"{quoi}: text of at most {n} characters"))
     return v.strip() or None
 
 
 def _date(v, quoi):
     v = _texte(v, quoi, 10)
     if v is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
-        raise ValueError(f"{quoi} : date AAAA-MM-JJ attendue")
+        raise ValueError(tr(f"{quoi} : date AAAA-MM-JJ attendue", f"{quoi}: expected date YYYY-MM-DD"))
     return v
 
 
 def valider_regle(r: dict, ids: set) -> dict:
     if not isinstance(r, dict):
-        raise ValueError("règle : objet attendu")
-    out = {"id": _texte(r.get("id"), "règle : id", 40) or "r-" + secrets.token_hex(4),
+        raise ValueError(tr("règle : objet attendu", "rule: object expected"))
+    out = {"id": _texte(r.get("id"), tr("règle : id", "rule: ID"), 40) or "r-" + secrets.token_hex(4),
            "personne": r.get("personne"), "source": r.get("source")}
     if out["personne"] not in ids:
-        raise ValueError("règle : personne inconnue")
+        raise ValueError(tr("règle : personne inconnue", "rule: unknown person"))
     if out["source"] not in SOURCES:
-        raise ValueError("règle : source netflix, spotify ou prime")
+        raise ValueError(tr("règle : source netflix, spotify ou prime", "rule: source netflix, spotify or prime"))
     for k in ("profil", "appareil", "serie", "titre"):
-        v = _texte(r.get(k), f"règle : {k}", 300)
+        v = _texte(r.get(k), tr(f"règle : {k}", f"rule: {k}"), 300)
         if v:
             out[k] = v
     for k in ("du", "au"):
-        v = _date(r.get(k), f"règle : {k}")
+        v = _date(r.get(k), tr(f"règle : {k}", f"rule: {k}"))
         if v:
             out[k] = v
     if out.get("du") and out.get("au") and out["au"] < out["du"]:
-        raise ValueError("règle : la fin précède le début")
+        raise ValueError(tr("règle : la fin précède le début", "rule: end precedes start"))
     h = r.get("heures")
     if h not in (None, [], ""):
         if not (isinstance(h, list) and len(h) == 2 and all(isinstance(x, int) and 0 <= x <= 24 for x in h) and h[0] != h[1]):
-            raise ValueError("règle : créneau [heure de début, heure de fin] entre 0 et 24")
+            raise ValueError(tr("règle : créneau [heure de début, heure de fin] entre 0 et 24", "rule: time slot [start hour, end hour] between 0 and 24"))
         out["heures"] = h
     if not any(k in out for k in CRITERES):
-        raise ValueError("règle : au moins un critère (profil, appareil, série, titre, période ou créneau)")
+        raise ValueError(tr("règle : au moins un critère (profil, appareil, série, titre, période ou créneau)", "rule: at least one criterion (profile, device, series, title, period or time slot)"))
     if not re.fullmatch(r"[\w-]+", out["id"]):
-        raise ValueError("règle : identifiant invalide")
+        raise ValueError(tr("règle : identifiant invalide", "rule: invalid identifier"))
     if r.get("note"):
-        out["note"] = _texte(r.get("note"), "règle : note", 120)
+        out["note"] = _texte(r.get("note"), tr("règle : note", "rule: note"), 120)
     return out
 
 
 def valider(raw) -> dict:
     if not isinstance(raw, dict):
-        raise ValueError("personnes.json : objet attendu")
+        raise ValueError(tr("personnes.json : objet attendu", "personnes.json: object expected"))
     pers, ids = [], set()
     for p in raw.get("personnes") or []:
         pid = _texte(p.get("id"), "personne : id", 40)
         nom = _texte(p.get("nom"), "personne : nom", 40)
         if not pid or not nom or not re.fullmatch(r"[\w-]+", pid) or pid in ids or pid in (AUTRES, FOYER):
-            raise ValueError("personne : id et nom requis, id unique")
+            raise ValueError(tr("personne : id et nom requis, id unique", "person: ID and name required, unique ID"))
         ids.add(pid)
         pers.append({"id": pid, "nom": nom})
     if MOI not in ids:
@@ -129,17 +131,17 @@ def valider(raw) -> dict:
     profils = {}
     for src, m in (raw.get("profils") or {}).items():
         if src not in SOURCES or not isinstance(m, dict):
-            raise ValueError("profils : { source : { profil : personne } }")
+            raise ValueError(tr("profils : { source : { profil : personne } }", "profiles: { source: { profile: person } }"))
         profils[src] = {}
         for prof, pid in m.items():
             if pid not in ids | {AUTRES}:
-                raise ValueError(f"profil « {prof} » : personne inconnue")
+                raise ValueError(tr(f"profil « {prof} » : personne inconnue", f"profile “{prof}”: unknown person"))
             profils[src][_texte(prof, "profil", 120) or ""] = pid
     regles = [valider_regle(r, ids) for r in raw.get("regles") or []]
     exc = {}
     for u, pid in (raw.get("exceptions") or {}).items():
         if pid not in ids or not re.fullmatch(r"[0-9a-f]{8,64}", str(u)):
-            raise ValueError("exceptions : { uid : personne }")
+            raise ValueError(tr("exceptions : { uid : personne }", "exceptions: { uid: person }"))
         exc[u] = pid
     return {"personnes": pers, "profils": profils, "regles": regles, "exceptions": exc}
 
@@ -161,7 +163,7 @@ def enregistrer(cfg, data: dict) -> dict:
 def annuler(cfg) -> dict:
     with _lock:
         if not _annuler:
-            raise ValueError("rien à annuler")
+            raise ValueError(tr("rien à annuler", "nothing to undo"))
         prec = _annuler.pop()
     p = chemin(cfg)
     tmp = p.with_suffix(".json.tmp")
@@ -262,7 +264,7 @@ def vue_ids(vue, attribution) -> set | None:
         return None
     if vue == AUTRES or vue in attribution.noms:
         return {vue}
-    raise ValueError("vue inconnue")
+    raise ValueError(tr("vue inconnue", "unknown view"))
 
 
 # ------------------------------------------------------------------ écritures (API locale)
@@ -277,17 +279,17 @@ def modifier(cfg, action: str, body: dict, evenements=None) -> dict:
     """Actions de l'écran « Qui regarde ? » et du bouton « Ce n'est pas moi ». evenements : uid → événement (pour
     vérifier qu'une exception porte sur un vrai visionnage)."""
     if not isinstance(body, dict):
-        raise ValueError("corps JSON attendu")
+        raise ValueError(tr("corps JSON attendu", "JSON body expected"))
     doc = copy.deepcopy(charger(cfg))
     ids = {p["id"] for p in doc["personnes"]}
     if action == "personne":                                  # créer ou renommer
         nom = _texte(body.get("nom"), "nom", 40)
         if not nom:
-            raise ValueError("nom requis")
+            raise ValueError(tr("nom requis", "name required"))
         pid = body.get("id")
         if pid:
             if pid not in ids:
-                raise ValueError("personne inconnue")
+                raise ValueError(tr("personne inconnue", "unknown person"))
             next(p for p in doc["personnes"] if p["id"] == pid)["nom"] = nom
         else:
             pid = _nouvel_id(doc)
@@ -297,7 +299,7 @@ def modifier(cfg, action: str, body: dict, evenements=None) -> dict:
     if action == "supprimer_personne":
         pid = body.get("id")
         if pid == MOI or pid not in ids:
-            raise ValueError("« Moi » ne se supprime pas")
+            raise ValueError(tr("« Moi » ne se supprime pas", "“Me” cannot be deleted"))
         doc["personnes"] = [p for p in doc["personnes"] if p["id"] != pid]
         doc["profils"] = {s: {k: v for k, v in m.items() if v != pid} for s, m in doc["profils"].items()}
         doc["regles"] = [r for r in doc["regles"] if r["personne"] != pid]
@@ -307,7 +309,7 @@ def modifier(cfg, action: str, body: dict, evenements=None) -> dict:
     if action == "profil":                                    # attribuer un profil entier
         src, prof, pid = body.get("source"), _texte(body.get("profil"), "profil", 120), body.get("personne")
         if src not in SOURCES or prof is None or pid not in ids | {AUTRES}:
-            raise ValueError("source, profil et personne requis")
+            raise ValueError(tr("source, profil et personne requis", "source, profile and person required"))
         doc["profils"].setdefault(src, {})[prof] = pid
         enregistrer(cfg, doc)
         return {"ok": True}
@@ -323,14 +325,14 @@ def modifier(cfg, action: str, body: dict, evenements=None) -> dict:
     if action == "exception":                                 # un visionnage, ou toute une session d'écoute
         uids, pid = body.get("uids") or [], body.get("personne")
         if pid not in ids or not isinstance(uids, list) or not uids or len(uids) > 2000:
-            raise ValueError("personne et visionnages requis")
+            raise ValueError(tr("personne et visionnages requis", "person and viewings required"))
         for u in uids:
             if not isinstance(u, str) or not re.fullmatch(r"[0-9a-f]{8,64}", u) or (evenements is not None and u not in evenements):
-                raise ValueError("visionnage inconnu")
+                raise ValueError(tr("visionnage inconnu", "unknown viewing"))
             doc["exceptions"][u] = pid
         enregistrer(cfg, doc)
         return {"ok": True, "n": len(uids)}
     if action == "annuler":
         annuler(cfg)
         return {"ok": True}
-    raise KeyError("action inconnue")
+    raise KeyError(tr("action inconnue", "unknown action"))

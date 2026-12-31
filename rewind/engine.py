@@ -5,6 +5,8 @@ est un ratio, un pourcentage, un nombre de mois ou un libellé.
 """
 from __future__ import annotations
 
+from .i18n import tr, is_en
+
 import statistics
 from collections import Counter, defaultdict
 
@@ -37,6 +39,14 @@ KIND_LABEL = {
     "transfer_internal": "virement interne", "transfer_external": "virement sortant (à confirmer)", "refund": "remboursement", "variable": "dépense variable",
     "excluded": "exclu du calcul",
 }
+
+
+def kind_label(kind):
+    return tr(KIND_LABEL[kind], {
+        "income": "income", "income_maybe": "unconfirmed inflow", "fixed": "fixed expense",
+        "transfer_internal": "internal transfer", "transfer_external": "outgoing transfer (unconfirmed)",
+        "refund": "refund", "variable": "variable expense", "excluded": "excluded from calculations",
+    }[kind])
 
 
 def bank_cfg(cfg: dict) -> dict:
@@ -268,6 +278,13 @@ STATUS_TEXT = {
 }
 
 
+def status_text(status):
+    return tr(STATUS_TEXT[status], {
+        "ok": "known margin", "incomplet": "incomplete month: margin unknown",
+        "inconnue": "no income detected: margin unknown", "nulle": "no available margin",
+    }[status])
+
+
 def cum_ratios(m):
     """Cumul des dépenses variables / marge, jour par jour (None si marge inconnue ou non positive)."""
     if m["status"] != "ok":
@@ -287,13 +304,13 @@ def reference_months(months, target_ym, day):
         if ym >= target_ym:
             continue
         if day > m["days"]:
-            excluded.append((ym, "ce jour n'existe pas dans ce mois"))
+            excluded.append((ym, tr("ce jour n'existe pas dans ce mois", "this day does not exist in this month")))
         elif not m["complete"]:
-            excluded.append((ym, "mois incomplet"))
+            excluded.append((ym, tr("mois incomplet", "incomplete month")))
         elif m["status"] != "ok":
-            excluded.append((ym, STATUS_TEXT[m["status"]]))
+            excluded.append((ym, status_text(m["status"])))
         elif not m["accounts"] >= tgt["accounts"]:
-            excluded.append((ym, "périmètre de comptes différent (comptes de dépenses manquants)"))
+            excluded.append((ym, tr("périmètre de comptes différent (comptes de dépenses manquants)", "different account scope (spending accounts missing)")))
         else:
             kept.append(ym)
     return kept, excluded
@@ -304,9 +321,9 @@ def position(months, date):
     ym, day = date[:7], int(date[8:10])
     m = months.get(ym)
     if m is None:
-        return {"status": "sans_donnees", "text": "aucune opération bancaire ce mois-là"}
+        return {"status": "sans_donnees", "text": tr("aucune opération bancaire ce mois-là", "no banking transaction that month")}
     mine = cum_ratios(m)
-    res = {"ym": ym, "status": m["status"], "text": STATUS_TEXT[m["status"]], "days": m["days"],
+    res = {"ym": ym, "status": m["status"], "text": status_text(m["status"]), "days": m["days"],
            "day": day, "mine": mine, "median": [], "n_refs": [], "refs": [], "excluded": []}
     # courbe médiane : pour chaque jour calendaire d, médiane des ratios cumulés des mois retenus
     all_refs, excl = set(), {}

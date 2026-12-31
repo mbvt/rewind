@@ -8,6 +8,8 @@ Le contenu des fichiers est traité comme de la donnée : seuls des noms et des 
 """
 from __future__ import annotations
 
+from .i18n import tr, is_en
+
 import hashlib
 import re
 import shutil
@@ -156,7 +158,7 @@ def _drop(target: Path):
 
 def lot_dir(cfg, lot: str) -> Path:
     if not re.fullmatch(r"[a-z0-9]{6,32}", lot or ""):
-        raise ValueError("identifiant de dépôt invalide")
+        raise ValueError(tr("identifiant de dépôt invalide", "invalid upload ID"))
     return Path(cfg["_root"]) / "data" / "depot" / lot
 
 
@@ -203,9 +205,9 @@ def stage(cfg, lot: str, name: str, stream, length: int, chosen=None) -> dict:
         _drop(target)
         return {"file": name, "status": "déjà importé", "provider": prov, "kind": kind,
                 "message": "Cet export est déjà dans Rewind (même empreinte) : rien à faire."}
-    res = {"file": name, "status": "prêt", "provider": prov, "kind": kind, "message": f"Reconnu : {LABEL[prov]}."}
+    res = {"file": name, "status": "prêt", "provider": prov, "kind": kind, "message": tr(f"Reconnu : {LABEL[prov]}.", f"Recognised: {LABEL[prov]}.")}
     if chosen and chosen != prov:
-        res["message"] = f"Reconnu comme {LABEL[prov]} (et non {LABEL.get(chosen, chosen)}) : il sera rangé avec {LABEL[prov]}."
+        res["message"] = tr(f"Reconnu comme {LABEL[prov]} (et non {LABEL.get(chosen, chosen)}) : il sera rangé avec {LABEL[prov]}.", f"Recognised as {LABEL[prov]} (not {LABEL.get(chosen, chosen)}): it will be stored with {LABEL[prov]}.")
     return res
 
 

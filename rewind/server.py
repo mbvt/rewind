@@ -19,6 +19,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from .model import Model
+from .i18n import language, localize, tr
 
 WEB = Path(__file__).resolve().parent / "web"
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
@@ -35,19 +36,25 @@ def get_model(cfg, vue=None):
     # un réimport, un alias Top 10 ou une attribution modifiés rechargent tout
     stamp = (db.stat().st_mtime if db.exists() else None, alias_stamp(cfg), personnes.stamp(cfg))
     vue = vue or personnes.MOI
+    key = (vue, language.get())
     with _lock:
         if _state["stamp"] != stamp:
             _state["models"], _state["stamp"] = {}, stamp
         ms = _state["models"]
-        if vue not in ms:
+        if key not in ms:
             if len(ms) >= MAX_VUES:
-                ms.pop(next(k for k in ms if k != personnes.MOI))
-            ms[vue] = Model(cfg, vue)
-        return ms[vue]
+                ms.pop(next((k for k in ms if k[0] != personnes.MOI), next(iter(ms))))
+            ms[key] = Model(cfg, vue)
+        return ms[key]
 
 
 def route(model, path, q):
     lang = "en" if q.get("lang") == ["en"] else "fr"
+    with localize(lang):
+        return _route(model, path, q, lang)
+
+
+def _route(model, path, q, lang):
     if path == "/api/meta":
         cfg = getattr(model, "cfg", {})
         return {**model.meta(), "demo": bool(cfg.get("demo")), "demo_dispo": demo_disponible(cfg)}
@@ -88,7 +95,7 @@ def abonnement_post(cfg, action, body):
     """Écritures locales de la vue Abonnements (fichier abonnements.json). Aucune requête sortante."""
     from . import abonnements as ab
     if not isinstance(body, dict):
-        raise ValueError("corps JSON attendu")
+        raise ValueError(tr("corps JSON attendu", "JSON body expected"))
     model = get_model(cfg)
     if action == "apercu":
         return model.abonnements().apercu(body)
@@ -102,7 +109,7 @@ def abonnement_post(cfg, action, body):
         return ab.decider(cfg, model, body)
     if action == "reglage":
         return ab.regler_affichage(cfg, body)
-    raise KeyError("action inconnue")
+    raise KeyError(tr("action inconnue", "unknown action"))
 
 
 def personnes_post(cfg, action, body):
@@ -118,10 +125,10 @@ def top10_post(cfg, body):
     """Bouton « Télécharger le classement » : même travail que `rewind top10 --telecharger`. Ne renvoie que des nombres."""
     from . import top10
     if not isinstance(body, dict):
-        raise ValueError("corps JSON attendu")
+        raise ValueError(tr("corps JSON attendu", "JSON body expected"))
     pays = top10.pays_choisis(cfg, str(body.get("pays") or "")[:60])
     if not all(re.fullmatch(r"[A-Z]{2}", p) for p in pays):
-        raise ValueError("pays attendus sous la forme FR ou FR,ES")
+        raise ValueError(tr("pays attendus sous la forme FR ou FR,ES", "countries expected as FR or FR,ES"))
     r = top10.mettre_a_jour(cfg, pays, telecharger=True)
     t = get_model(cfg).top10.overview()["totals"]
     return {"pays": pays, "semaines": (r["import"] or {}).get("semaines"), "pct": t["pct"], "verifiables": t["verifiables"]}
@@ -146,7 +153,7 @@ def lancer_demo(cfg, port_actuel, run=subprocess.run, popen=subprocess.Popen, oc
     retrouve la démo déjà lancée. Les commandes sont fixes : rien de ce qu'envoie la page n'y entre."""
     occupe, pret = occupe or _occupe, pret or _est_rewind
     if not demo_disponible(cfg):
-        raise ValueError("démo indisponible")
+        raise ValueError(tr("démo indisponible", "demo unavailable"))
     root = Path(cfg["_root"])
     py = sys.executable
     with _demo_lock:
@@ -170,20 +177,20 @@ def lancer_demo(cfg, port_actuel, run=subprocess.run, popen=subprocess.Popen, oc
                 if not ok:
                     if db.exists():          # base de démo incomplète : elle sera refaite au prochain essai
                         db.unlink()
-                    raise RuntimeError(f"La démo n'a pas pu être préparée (étape : {nom}).")
+                    raise RuntimeError(tr(f"La démo n'a pas pu être préparée (étape : {nom}).", f"The demo could not be prepared (step: {nom})."))
         port = next((x for x in range(PORT + 1, PORT + 40) if x != port_actuel and not occupe(x)), None)
         if port is None:
-            raise RuntimeError("Aucun port libre pour lancer la démo.")
+            raise RuntimeError(tr("Aucun port libre pour lancer la démo.", "No free port to start the demo."))
         try:
             proc = popen([py, "-m", "rewind", "serve", "--config", DEMO_CFG, "--port", str(port), "--sans-navigateur"],
                          cwd=str(root), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except OSError:
-            raise RuntimeError("La démo n'a pas pu démarrer.") from None
+            raise RuntimeError(tr("La démo n'a pas pu démarrer.", "The demo could not start.")) from None
         fin = time.monotonic() + attente
         while not pret(port):
             if proc.poll() is not None or time.monotonic() > fin:
                 proc.terminate()
-                raise RuntimeError("La démo n'a pas pu démarrer.")
+                raise RuntimeError(tr("La démo n'a pas pu démarrer.", "The demo could not start."))
             time.sleep(0.2)
         _demo.update(proc=proc, url=f"http://127.0.0.1:{port}")
         return {"url": _demo["url"]}
@@ -232,14 +239,19 @@ def make_handler(cfg):
                 return False
 
         def do_POST(self):
+            q = parse_qs(urlparse(self.path).query)
+            with localize((q.get("lang") or ["fr"])[0]):
+                return self._do_POST()
+
+        def _do_POST(self):
             from . import depot
             u = urlparse(self.path)
             q = parse_qs(u.query)
             js = lambda code, d: self._send(code, json.dumps(d, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
             if not self._local():
-                return js(403, {"error": "refusé"})
+                return js(403, {"error": tr("refusé", "denied")})
             if cfg.get("demo") and u.path in ("/api/upload", "/api/import"):
-                return js(403, {"error": "C'est la démo : ajoute tes exports dans ton Rewind, pas ici."})
+                return js(403, {"error": tr("C'est la démo : ajoute tes exports dans ton Rewind, pas ici.", "This is the demo: add exports in your own Rewind, not here.")})
             try:
                 n = int(self.headers.get("Content-Length") or 0)
                 if u.path == "/api/demo":
@@ -257,7 +269,7 @@ def make_handler(cfg):
                     return js(200, depot.ingest(cfg, q["lot"][0]))
                 if u.path.startswith("/api/abonnements/"):
                     if n > 1 << 16:
-                        return js(413, {"error": "requête trop volumineuse"})
+                        return js(413, {"error": tr("requête trop volumineuse", "request too large")})
                     body = json.loads(self.rfile.read(n) or b"{}")
                     return js(200, abonnement_post(cfg, u.path.rsplit("/", 1)[1], body))
                 if u.path == "/api/top10/telecharger":
@@ -265,32 +277,37 @@ def make_handler(cfg):
                     return js(200, top10_post(cfg, body))
                 if u.path.startswith("/api/personnes/"):
                     if n > 1 << 18:
-                        return js(413, {"error": "requête trop volumineuse"})
+                        return js(413, {"error": tr("requête trop volumineuse", "request too large")})
                     body = json.loads(self.rfile.read(n) or b"{}")
                     return js(200, personnes_post(cfg, u.path.rsplit("/", 1)[1], body))
-                return js(404, {"error": "inconnu"})
+                return js(404, {"error": tr("inconnu", "unknown")})
             except (KeyError, ValueError, TypeError) as e:
                 return js(400, {"error": str(e)})
             except (urllib.error.URLError, OSError) as e:   # pas de réseau, site injoignable
-                return js(502, {"error": f"téléchargement impossible ({getattr(e, 'reason', None) or type(e).__name__}). Vérifie la connexion à Internet, puis réessaie."})
+                return js(502, {"error": tr(f"téléchargement impossible ({getattr(e, 'reason', None) or type(e).__name__}). Vérifie la connexion à Internet, puis réessaie.", f"Download failed ({getattr(e, 'reason', None) or type(e).__name__}). Check your internet connection and try again.")})
             except Exception as e:      # un export illisible ne doit pas faire tomber le serveur
-                return js(500, {"error": f"import impossible : {type(e).__name__}"})
+                return js(500, {"error": tr(f"import impossible : {type(e).__name__}", f"Import failed: {type(e).__name__}")})
 
         def do_GET(self):
+            q = parse_qs(urlparse(self.path).query)
+            with localize((q.get("lang") or ["fr"])[0]):
+                return self._do_GET()
+
+        def _do_GET(self):
             u = urlparse(self.path)
             if not self._host_local():
-                return self._send(403, "Rewind ne répond que sur http://127.0.0.1 ou http://localhost.".encode("utf-8"), "text/plain; charset=utf-8")
+                return self._send(403, tr("Rewind ne répond que sur http://127.0.0.1 ou http://localhost.", "Rewind only responds at http://127.0.0.1 or http://localhost.").encode("utf-8"), "text/plain; charset=utf-8")
             try:
                 if u.path.startswith("/api/"):
                     q = parse_qs(u.query)
                     data = route(get_model(cfg, (q.get("vue") or [None])[0]), u.path, q)
                     if data is None:
-                        return self._send(404, b'{"error":"inconnu"}', "application/json")
+                        return self._send(404, json.dumps({'error': tr('inconnu', 'unknown')}).encode(), "application/json")
                     return self._send(200, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
                 name = "index.html" if u.path in ("/", "") else u.path.lstrip("/")
                 f = (WEB / name).resolve()
                 if WEB.resolve() not in f.parents or not f.is_file() or f.suffix not in TYPES:
-                    return self._send(404, b"introuvable", "text/plain; charset=utf-8")
+                    return self._send(404, tr("introuvable", "not found").encode(), "text/plain; charset=utf-8")
                 return self._send(200, f.read_bytes(), TYPES[f.suffix])
             except (KeyError, ValueError) as e:
                 return self._send(400, json.dumps({"error": str(e)}).encode(), "application/json")
