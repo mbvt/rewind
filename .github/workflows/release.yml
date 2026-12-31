@@ -60,4 +60,4 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" Rewind.zip \
             --title "Rewind $GITHUB_REF_NAME" --generate-notes \
-            --notes "Téléchargez **Rewind.zip** ci-dessous (pas « Source code »), extrayez-le, puis double-cliquez sur Rewind.bat (Windows), Rewind.command (Mac) ou rewind.sh (Linux). Le pas-à-pas, système par système, est dans la section « Installer Rewind » du README : https://github.com/mbvt/rewind#installer-rewind"
+            --notes "Téléchargez **Rewind.zip** ci-dessous (pas « Source code »), extrayez-le, puis suivez le [guide d’installation pour votre système](https://github.com/mbvt/rewind#installer-rewind)."
